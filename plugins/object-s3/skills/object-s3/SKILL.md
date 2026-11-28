@@ -65,7 +65,7 @@ use only the standard library, so `api/go.mod` gains no dependency.
 | --- | --- |
 | `examples/api/internal/objects/` | The storage package, shared by every feature that touches files. `Store` (presign put and get, head, list, delete), `S3` (SigV4 query signing by hand), `Memory` (the local run and test fake, which refuses a PUT that differs from what was signed, as S3 does), `Policy` (size and type), `PresignGetStable` (a URL signed at a 5-minute boundary, for lists), `Key`/`Prefix`/`NewID`, `DeleteUnder`, `DeleteRecord`, `Open` (reads `ALBITOR_BUCKET_*`, never falls back to memory when deployed) |
 | `examples/api/internal/files/files.go`, `files_test.go` | The `files` feature package: the four routes under `/api/records/{record}/files` (start an upload, complete it, get a download URL (JSON, or a 302 with `?redirect=1` for a link), delete one) and `Files.Views`, which adds a same-origin `url` and `expires_at` to a record's files for a screen's response. Rename `records` to the app's own noun |
-| `examples/web/src/lib/files/upload.ts`, `upload.test.ts` | `uploadFile`, `downloadUrl`, `downloadLink` (links only; deprecated for `<img>`), `deleteFile`, `checkFile`, the `FileView` type and `viewExpired`. They return `{ ok: false, code, message }` rather than throw on a refusal |
+| `examples/web/src/lib/files/upload.ts`, `upload.test.ts` | `fetchLimits`, `uploadFile`, `downloadUrl`, `downloadLink` (links only; deprecated for `<img>`), `deleteFile`, `checkFile`, the `FileView` type and `viewExpired`. They return `{ ok: false, code, message }` rather than throw on a refusal |
 
 To wire them in: copy both Go directories (`objects` and `files`), then add one registration file and
 two lines. In `internal/files/routes.go` build the store once and register the routes (in a local
@@ -106,8 +106,8 @@ var registrars = []registrar{
 }
 ```
 
-Add the four routes to `api/openapi.yaml` in the same change, and keep `/api/local-objects/` out of
-it. The web client calls them through `web/src/lib/shell/api.ts`.
+Add the routes to `api/openapi.yaml` in the same change (the four above and `GET /api/files/limits`),
+and keep `/api/local-objects/` out of it. The web client calls them through `web/src/lib/shell/api.ts`.
 
 ## Authorise before signing
 
@@ -171,7 +171,17 @@ limit with it.
 
 ## Size and content-type limits
 
-Checked twice, and signed once.
+Checked twice, and signed once. **The limits are written in one place, the API's `Policy`.** The web
+client reads them from `GET /api/files/limits` (`fetchLimits`, which returns `Policy.Limits()`) and
+passes them to `checkFile`; it never carries a number or a type list of its own. A constant in both
+tiers is how a screen came to accept 200 MB while the API refused above 25 MB, and how the web
+refused types the API took. The number itself is the product's: take it from the pinned spec (and
+the brief it answers), write it once in `Policy`, and let every screen's copy ("up to 25 MB")
+come from the fetched `maxSize`. If the brief, the spec and the mockups disagree on the figure,
+stop and raise it; do not pick one tier's. The shipped tests keep it that way:
+`TestLimitsRouteIsWhatStartEnforces` (the route reports what `start` enforces, to the byte) and
+`fetchLimits` in `upload.test.ts` (the client source holds no size, type or `MAX_*` constant).
+Keep both when copying.
 
 1. `Policy.Check` refuses an empty file, one over `MaxSize`, or a type not on the allowlist, with a
    422, **before** anything is signed. Pick the allowlist per product need; do not accept

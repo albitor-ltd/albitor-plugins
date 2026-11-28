@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { checkFile, deleteFile, downloadLink, uploadFile, viewExpired } from './upload';
+import { readFileSync } from 'node:fs';
+import { checkFile, deleteFile, downloadLink, fetchLimits, uploadFile, viewExpired } from './upload';
 
 const json = (status: number, body: unknown) =>
 	new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
@@ -14,6 +15,26 @@ describe('checkFile', () => {
 		expect(checkFile(new File([new Uint8Array(2 * 1024 * 1024)], 'a.png', { type: 'image/png' }), limits)).toMatch(/larger/);
 		expect(checkFile(new File(['x'], 'a.html', { type: 'text/html' }), limits)).toMatch(/not accepted/);
 		expect(checkFile(new File(['x'], 'a.png', { type: 'image/png' }), limits)).toBeNull();
+	});
+});
+
+describe('fetchLimits', () => {
+	it('takes the size and types from the API, which is the only source of them', async () => {
+		vi.stubGlobal('fetch', vi.fn(async () => json(200, { max_size: 25 * 1024 * 1024, types: ['audio/flac', 'audio/ogg'] })));
+		const res = await fetchLimits();
+		expect(res).toEqual({ ok: true, limits: { maxSize: 25 * 1024 * 1024, types: ['audio/flac', 'audio/ogg'] } });
+		expect(checkFile(new File(['x'], 'a.ogg', { type: 'audio/ogg' }), (res as { limits: never }).limits)).toBeNull();
+	});
+
+	// A number written in the client is the drift this exists to prevent: the web once enforced
+	// 200 MiB while the API enforced 25 MiB. Keep this in the app's copy of the test.
+	it('has no size or type limit of its own in the client source', () => {
+		const source = readFileSync(new URL('./upload.ts', import.meta.url), 'utf8')
+			.replace(/\/\*[\s\S]*?\*\//g, '')
+			.replace(/\/\/.*$/gm, '');
+		expect(source).not.toMatch(/\b(MAX_SIZE|MAX_BYTES|MAX_FILE)\w*\b/);
+		expect(source).not.toMatch(/\d+\s*\*\s*1024\s*\*\s*1024|\d+\s*<<\s*20|\b\d{7,}\b/);
+		expect(source).not.toMatch(/['"](image|audio|video|application)\/[a-z0-9.+-]+['"]/);
 	});
 });
 

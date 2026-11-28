@@ -14,6 +14,9 @@
 // adds nothing to the module's go.mod. The request and response types are the
 // app's own structs, written to AWS's documented JSON field names.
 //
+// client_local.go is the local run: under ALBITOR_LOCAL=1 Open returns a client whose calls go to
+// stand-ins the app registers (Client.StandIn), so a gateway-backed route works with no gateway.
+//
 // Declare what the app calls in albitor.yaml under services.callable, and use Client from
 // api/internal/<feature> packages. Keep the signing as it is.
 //

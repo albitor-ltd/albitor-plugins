@@ -61,13 +61,19 @@ type Client struct {
 	creds  Credentials
 	http   *http.Client
 	cfg    Config
+	// local is set under ALBITOR_LOCAL=1: calls go to in-process stand-ins (client_local.go).
+	local *localServices
 }
 
 // Open builds a Client from the environment, read through getenv (os.Getenv in
-// main). It returns ErrNotConfigured when ALBITOR_SERVICES_URL is unset, so the
-// app can run without the feature locally and in tests.
+// main). Under ALBITOR_LOCAL=1 it returns a Client whose calls go to the app's own stand-ins
+// (see client_local.go), so every gateway-backed route answers in a local run. Otherwise it
+// returns ErrNotConfigured when ALBITOR_SERVICES_URL is unset (nothing declared, or a test).
 func Open(getenv func(string) string) (*Client, error) {
 	env := func(k string) string { return strings.TrimSpace(getenv(k)) }
+	if env("ALBITOR_LOCAL") == "1" {
+		return openLocal(env)
+	}
 	base := env(URLEnv)
 	if base == "" {
 		return nil, ErrNotConfigured
@@ -190,6 +196,9 @@ func (c *Client) Call(ctx context.Context, service, operation string, req, resp 
 		if body, err = json.Marshal(req); err != nil {
 			return fmt.Errorf("gateway: encode request: %w", err)
 		}
+	}
+	if c.local != nil {
+		return c.local.call(ctx, service, operation, body, resp)
 	}
 	endpoint := c.base.JoinPath("v1", service, operation).String()
 

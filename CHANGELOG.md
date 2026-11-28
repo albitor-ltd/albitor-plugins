@@ -8,6 +8,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ### Added
 
+- `deploy-hosted` `0.9.0`, `object-s3` `0.3.0` (Refs albitor-ltd/albitor#5486 items 7 and 8; tags
+  follow the merge). Limits and local paths stop being per-tier. object-s3: the size and type limits
+  are written once, in the API's `Policy`; `GET /api/files/limits` (`Policy.Limits()`) serves them,
+  the web example's `fetchLimits` feeds `checkFile`, and the web carries no number or type list of
+  its own (a test fails if it does); a Go test pins the route to what `start` enforces. This closes
+  the drift where the web accepted 200 MiB and the API refused above 25 MiB. deploy-hosted: under
+  `ALBITOR_LOCAL=1` the gateway client's `Open` returns a local client with per-operation stand-ins
+  (`Client.StandIn`, built-in upload slots, `501 no_local_stand_in` for an operation with none), so a
+  gateway-backed route no longer answers 503 "not configured" on every local boot. `Open` under
+  `ALBITOR_LOCAL=1` no longer returns `ErrNotConfigured`.
+
 - `api-go` `0.12.1`, `object-s3` `0.2.1`, `test-playwright` `0.7.5`, `web-app-architecture`
   `0.2.4`, `web-svelte` `0.10.2` (Refs albitor-ltd/albitor#5386 item 6; tags follow the merge).
   Wording only, no behaviour change: hosted functions no longer reserve concurrency, so every

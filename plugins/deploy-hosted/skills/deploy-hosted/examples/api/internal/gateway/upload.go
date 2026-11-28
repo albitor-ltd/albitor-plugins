@@ -11,6 +11,7 @@ import (
 	"net/textproto"
 	"net/url"
 	"sort"
+	"strings"
 	"time"
 )
 
@@ -62,6 +63,10 @@ func (c *Client) CreateUploadSlot(ctx context.Context, service, contentType stri
 func (c *Client) Upload(ctx context.Context, s Slot, data []byte) error {
 	if len(data) == 0 || int64(len(data)) > s.MaxBytes {
 		return fmt.Errorf("gateway: upload is %d bytes, the slot allows 1 to %d", len(data), s.MaxBytes)
+	}
+	if c.local != nil && strings.HasPrefix(s.URL, localSlotURL) {
+		c.local.keep(s.Handle, data)
+		return nil
 	}
 	u, err := url.Parse(s.URL)
 	if err != nil || u.Scheme != "https" {
