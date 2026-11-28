@@ -290,3 +290,34 @@ func TestViewsRefusesAKeyThatEscapesTheOwner(t *testing.T) {
 		t.Fatal("an owner with a slash was signed")
 	}
 }
+
+// The client reads its limits from the route and nowhere else, so what the route says must be what
+// start enforces: a file of exactly the reported size is accepted and one byte more is refused, and
+// a reported type is accepted while one that is not reported is refused.
+func TestLimitsRouteIsWhatStartEnforces(t *testing.T) {
+	f, _, h := newFiles(owned{"r1": "alice"})
+	rec := do(h, "alice", http.MethodGet, "/api/files/limits", "")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("limits = %d %s", rec.Code, rec.Body)
+	}
+	var got objects.Limits
+	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
+		t.Fatal(err)
+	}
+	if got.MaxSize != f.Policy.MaxSize || strings.Join(got.Types, ",") != "application/pdf,image/png" {
+		t.Fatalf("limits = %+v", got)
+	}
+	start := func(size int64, ct string) int {
+		body, _ := json.Marshal(startRequest{Name: "a", ContentType: ct, Size: size})
+		return do(h, "alice", http.MethodPost, "/api/records/r1/files", string(body)).Code
+	}
+	if c := start(got.MaxSize, got.Types[0]); c != http.StatusCreated {
+		t.Errorf("a file of the reported maximum = %d, want 201", c)
+	}
+	if c := start(got.MaxSize+1, got.Types[0]); c != http.StatusUnprocessableEntity {
+		t.Errorf("a file one byte over the reported maximum = %d, want 422", c)
+	}
+	if c := start(1, "audio/flac"); c != http.StatusUnprocessableEntity {
+		t.Errorf("a type the route does not list = %d, want 422", c)
+	}
+}

@@ -47,8 +47,11 @@ verify, and that is why this client exists.
    manifest. The platform sets `ALBITOR_SERVICES_URL` and the role's permission to call the gateway
    at deploy.
 2. **Open the client once** in `main` or the app's setup:
-   `svc, err := gateway.Open(os.Getenv)`. `gateway.ErrNotConfigured` means no URL is set (a
-   local run, or nothing declared): keep the feature off and carry on, do not fail the start.
+   `svc, err := gateway.Open(os.Getenv)`. `gateway.ErrNotConfigured` means no URL is set and this
+   is not a local run (nothing declared): keep the feature off and carry on, do not fail the start.
+   **Never build the client, or a `Starter` or handler that holds it, only when
+   `ALBITOR_SERVICES_URL` is set**: that leaves the route answering 503 "not configured" in every
+   local run, and the platform's local boot fails such a route as a product defect.
 3. **Look up the operation in [references/request-shapes.md](references/request-shapes.md)**,
    define request and response structs with exactly the fields listed there, and call
    `svc.Call(ctx, "translate", "TranslateText", req, &resp)`. This is not the AWS SDK's request: the
@@ -63,6 +66,29 @@ verify, and that is why this client exists.
    Translate, Comprehend, Location and the Get operations take no key. The key must match
    `^[A-Za-z0-9_-]{8,64}$` (a random hex or base64url string; no spaces, slashes or dots), and `Call`
    refuses any other before sending.
+
+## Local run: every gateway-backed route has a stand-in
+
+Under `ALBITOR_LOCAL=1` (no AWS, no gateway) `gateway.Open` returns a local client instead of
+`ErrNotConfigured` (it refuses to start on a deployed function, like the local queue). The route
+works end to end; what a gateway operation answers is the feature's own stand-in, registered once
+next to the code that calls it, in the real response's shape:
+
+```go
+svc.StandIn("translate", "TranslateText", func(ctx context.Context, req json.RawMessage) (any, error) {
+	return map[string]string{"TranslatedText": "[local] translated"}, nil
+})
+```
+
+`StandIn` does nothing on a deployed client, so register unconditionally. `CreateUploadSlot` and
+`Upload` are built in (bytes are kept in memory; `svc.LocalUpload(handle)` returns them), so a
+stand-in for a job start can read its input. A job pipeline gets a stand-in for each step: a start
+that returns a job id, a `Get...` that returns a finished, parseable result (the queue already has
+an in-process stand-in, so a start can `Send` and the consumer runs for real). Keep each small and
+deterministic and make no network call. An operation with no stand-in answers `501
+no_local_stand_in` naming it (`gateway.CodeNoLocalStandIn`): add one rather than gating the route.
+A queue-backed or gateway-backed service built without a local path is verified by nothing: the
+seed, the journeys and the verify step all stop at it.
 
 ## Inputs and outputs are handles, never locations
 
@@ -185,7 +211,7 @@ users, and an app that burns its cap turns the feature off for everyone.
 
 ## Tests
 
-The app's own tests do not call the gateway. Put the calls behind a small interface the handler
+The app's own tests do not call the gateway (use the stand-ins above, or a fake of the interface). Put the calls behind a small interface the handler
 depends on (`Translate(ctx, text, lang) (string, error)`), implement it with `gateway` in
 `main`, and fake it in tests, including the unavailable path: a fake that returns `gateway.ErrCreditsExhausted` or
 `gateway.ErrForbidden` (both are ready-made `*gateway.Error` values) must produce the

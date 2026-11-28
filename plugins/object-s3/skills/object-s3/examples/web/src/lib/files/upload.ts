@@ -47,8 +47,26 @@ interface Started {
 const UNAVAILABLE = { ok: false, code: 'unavailable', message: 'File storage is unavailable: try again shortly.' } as const;
 const OFFLINE = { ok: false, code: 'offline', message: 'You are offline: check your connection and try again.' } as const;
 
+export interface FileLimits {
+	maxSize: number;
+	types: readonly string[];
+}
+
+/**
+ * The limits the API enforces, read from `GET /api/files/limits`. This is the only source of the
+ * size and type limits in the web code: never write a number or a type list here or in a screen,
+ * or the two tiers drift (a file the screen accepts and the API refuses with a 422). Fetch once
+ * per screen that takes files and pass the result to `checkFile`.
+ */
+export function fetchLimits(): Promise<FileResult<{ limits: FileLimits }>> {
+	return guarded(async () => {
+		const got = await get<{ max_size: number; types: string[] }>('/files/limits');
+		return { limits: { maxSize: got.max_size, types: got.types } };
+	});
+}
+
 /** Refused client-side first so a person is told before any bytes move; the API checks again. */
-export function checkFile(file: File, limits: { maxSize: number; types: readonly string[] }): string | null {
+export function checkFile(file: File, limits: FileLimits): string | null {
 	if (file.size === 0) return 'That file is empty.';
 	if (file.size > limits.maxSize) return `That file is larger than ${Math.round(limits.maxSize / 1024 / 1024)} MB.`;
 	if (!limits.types.includes(file.type.toLowerCase())) return 'That type of file is not accepted.';

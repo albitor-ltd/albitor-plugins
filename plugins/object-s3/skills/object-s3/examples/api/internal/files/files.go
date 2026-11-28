@@ -19,6 +19,7 @@ import (
 // Files are the files attached to a record: uploaded and downloaded by the
 // browser directly against the bucket. The API authorises, then signs.
 //
+//	GET    /api/files/limits                         the size and type limits the API enforces (Policy.Limits)
 //	POST   /api/records/{record}/files               start an upload; returns the URL to PUT to
 //	POST   /api/records/{record}/files/{file}/complete  confirm the upload; returns the file's details
 //	GET    /api/records/{record}/files/{file}        a short-lived download URL (302 with ?redirect=1, for a link, not an <img>)
@@ -89,10 +90,21 @@ func (f *Files) Views(ctx context.Context, owner, recordID string, details []Fil
 
 // Routes registers the file routes.
 func (f *Files) Routes(r *http.ServeMux) {
+	r.HandleFunc("GET /api/files/limits", f.limits)
 	r.HandleFunc("POST /api/records/{record}/files", f.start)
 	r.HandleFunc("POST /api/records/{record}/files/{file}/complete", f.complete)
 	r.HandleFunc("GET /api/records/{record}/files/{file}", f.download)
 	r.HandleFunc("DELETE /api/records/{record}/files/{file}", f.remove)
+}
+
+// limits answers the limits the API enforces, from the same Policy start and complete check, so
+// the web client never carries a number of its own.
+func (f *Files) limits(w http.ResponseWriter, r *http.Request) {
+	if _, err := identity.Owner(r); err != nil {
+		apikit.WriteError(w, http.StatusUnauthorized, "sign-in required")
+		return
+	}
+	apikit.WriteJSON(w, http.StatusOK, f.Policy.Limits())
 }
 
 // authorise resolves the key for a request, or answers and returns false. A

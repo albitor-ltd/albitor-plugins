@@ -23,6 +23,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"sort"
 	"strings"
 	"time"
 )
@@ -102,6 +103,25 @@ type Policy struct {
 	// browser's claim is signed into the URL, so S3 refuses any other, but it
 	// is still a claim: it is not a scan of the bytes.
 	Types map[string]bool
+}
+
+// Limits is a Policy as the browser may read it: the one place the size and type limits are
+// written down for the client, so the two tiers cannot disagree.
+type Limits struct {
+	MaxSize int64    `json:"max_size"`
+	Types   []string `json:"types"`
+}
+
+// Limits returns the policy's limits, types sorted.
+func (p Policy) Limits() Limits {
+	types := make([]string, 0, len(p.Types))
+	for t, ok := range p.Types {
+		if ok {
+			types = append(types, t)
+		}
+	}
+	sort.Strings(types)
+	return Limits{MaxSize: p.MaxSize, Types: types}
 }
 
 // Check refuses a size or type the policy does not allow.

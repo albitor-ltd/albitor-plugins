@@ -51,6 +51,11 @@ through the gateway, keyless and credit-metered, with the `gateway` example, cop
 - `transcript.go`, `chunk.go`, `pdfpages.go`: Transcribe full text and sentence grouping, Translate
   chunking by UTF-8 bytes, and a PDF page count to measure before a Textract submit.
 - No redirect is followed and the gateway URL must be https (loopback http for tests).
+- `client_local.go`: under `ALBITOR_LOCAL=1`, `Open` returns a local client (refused on a deployed
+  function) and each feature registers a stand-in per operation (`Client.StandIn`); upload slots
+  are built in. A gateway-backed route therefore works in a local run, and an operation with no
+  stand-in answers `501 no_local_stand_in`. A route that answers 503 "not configured" locally
+  fails the platform's local verify (`local-run/routes-configured`, albitor-ltd/albitor#5486).
 
 The `gateway-services` skill carries the build guidance: declare `services.callable`, put
 gateway-backed features behind sign-in or per-end-user rate limits by default (ADR-0099 section 12,
