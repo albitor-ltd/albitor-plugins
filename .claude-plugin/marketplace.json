@@ -244,8 +244,8 @@
         "source": "git-subdir",
         "url": "albitor-ltd/albitor-plugins",
         "path": "plugins/deploy-hosted",
-        "ref": "deploy-hosted/v0.8.1",
-        "sha": "c4cbea2727efb2acb163d4cd6fec999b51042218"
+        "ref": "deploy-hosted/v0.9.0",
+        "sha": "87ee447445a722549c0650b56c0c3b2ceb20cf3c"
       },
       "description": "The deploy-target plugin for the hosted lane: no infrastructure in the repository, the platform compiles albitor.yaml and deploys it. Ships the managed CI workflow that checks the manifest and builds and tests the API and the web app.",
       "category": "development",
@@ -486,8 +486,8 @@
         "source": "git-subdir",
         "url": "albitor-ltd/albitor-plugins",
         "path": "plugins/object-s3",
-        "ref": "object-s3/v0.2.1",
-        "sha": "db41f9e50b10f2dd33c744b6c1c4c84b67af25be"
+        "ref": "object-s3/v0.3.0",
+        "sha": "87ee447445a722549c0650b56c0c3b2ceb20cf3c"
       },
       "description": "The object-store plugin for the hosted lane: private file storage on the app's S3 bucket, declared as services.objects and served on the app's own origin. A skill with worked examples: presigned direct upload and download that bypass the API function and data store, owner-scoped keys authorised before signing, size and content-type limits, deleting files with their record, and platform retention. Go handlers over api-go and a web client for web-svelte.",
       "category": "development",
