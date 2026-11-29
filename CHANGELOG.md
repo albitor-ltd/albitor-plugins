@@ -267,8 +267,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   `0.11.1`, `deploy-hosted` `0.9.1`. The `deploy-byoa-aws` root's module `ref`s follow to
   `deploy-byoa-aws/v0.11.1`. Same major only, newest release at least 14 days old on 2026-11-29.
   - npm: svelte 5.57.3, `@sveltejs/kit` 3.2.0, vite 8.3.8, svelte-check 4.7.8, vitest 5.1.0,
-    `@tanstack/svelte-query` 6.4.1, fake-indexeddb 6.2.8; `carbon-icons-svelte` 13.18.0; bits-ui 2.21.0, `@lucide/svelte` 1.73.0; `govuk-frontend` 6.6.0,
-    sass 1.108.2; jsdom 30.1.3 (the three kits); `@axe-core/playwright` 4.14.0. The two template
+    `@tanstack/svelte-query` 6.4.1, fake-indexeddb 6.2.8; `carbon-icons-svelte` 13.18.0; `@lucide/svelte` 1.73.0; `govuk-frontend` 6.6.0,
+    sass 1.108.2; bits-ui 2.19.5 (the last 2.19 patch: from 2.20 a closed `Dialog` stays mounted as
+    `data-state="closed"` until its exit settles, which fails kit-shadcn's `dialog.test.ts`; adopting
+    it is a kit change of its own); jsdom 30.1.3 (the three kits); `@axe-core/playwright` 4.14.0. The two template
     lockfiles are regenerated; `npm audit --audit-level=high` is clean on both.
   - Node 24.22.1 to 24.22.3 in every template workflow; Terraform CLI 1.17.0 to 1.17.2; the AWS
     provider 6.70.0 to 6.73.0 in the five modules, the root and its lock (linux and darwin, amd64
