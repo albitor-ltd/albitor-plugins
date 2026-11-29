@@ -66,7 +66,7 @@ whose root layout renders the kit's `AppShell`.
 - `rubric.md` in the `govuk-design-system` skill: GOV.UK pattern checks (one thing per page, a Back
   link on question pages, check answers, a Tag for status) for a visual review. Patterns only.
 - `preview-tokens.json`: GOV.UK Frontend 6.4.0's palette for the build preview.
-- The `govuk-frontend` dependency is pinned at 6.5.1; the markup and palette above follow 6.4.0, which 6.5.x leaves unchanged (it only adds trial components).
+- The `govuk-frontend` dependency is pinned at 6.6.0; the markup and palette above follow 6.4.0, which 6.5.x and 6.6.0 leave unchanged (6.5.x adds trial components, 6.6.0 the Character count `countType` option and fixes).
 
 ## Root element classes
 

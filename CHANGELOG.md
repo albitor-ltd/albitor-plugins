@@ -262,6 +262,24 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ### Changed
 
+- Dependency refresh (2026-11-29; tags follow the merge): `web-svelte` `0.10.3`, `kit-carbon`
+  `0.11.1`, `kit-gds` `0.12.3`, `kit-shadcn` `0.17.4`, `test-playwright` `0.7.6`, `deploy-byoa-aws`
+  `0.11.1`, `deploy-hosted` `0.9.1`. The `deploy-byoa-aws` root's module `ref`s follow to
+  `deploy-byoa-aws/v0.11.1`. Same major only, newest release at least 14 days old on 2026-11-29.
+  - npm: svelte 5.57.3, `@sveltejs/kit` 3.2.0, vite 8.3.8, svelte-check 4.7.8, vitest 5.1.0,
+    `@tanstack/svelte-query` 6.4.1, fake-indexeddb 6.2.8; `carbon-icons-svelte` 13.18.0; bits-ui 2.21.0, `@lucide/svelte` 1.73.0; `govuk-frontend` 6.6.0,
+    sass 1.108.2; jsdom 30.1.3 (the three kits); `@axe-core/playwright` 4.14.0. The two template
+    lockfiles are regenerated; `npm audit --audit-level=high` is clean on both.
+  - Node 24.22.1 to 24.22.3 in every template workflow; Terraform CLI 1.17.0 to 1.17.2; the AWS
+    provider 6.70.0 to 6.73.0 in the five modules, the root and its lock (linux and darwin, amd64
+    and arm64).
+  - Held: `carbon-components-svelte` stays 0.113.1 (0.114 moves to Carbon v11: 32 breaking
+    changes, v11 token values in every theme, Modal and notification roles; a kit-carbon migration
+    of its own, not a refresh). Playwright stays 1.64.0 (`runner-image.json`; 1.65 needs the albitor runner image first);
+    TypeScript 6.x (7.x is the native rewrite), jsdom 30.x (31 is a major), `@types/node` 24.x (the
+    Node 24 runtime). Actions unchanged: every pin is current or its newer release is under 14 days
+    old (setup-go v7.1.0, configure-aws-credentials v6.3.1).
+
 - `web-svelte` `0.10.1` (albitor-ltd/albitor#5214; tag follows the merge). Pins `@sveltejs/kit`
   3.1.1 and `@sveltejs/adapter-static` 4.0.1 (was 3.0.1 and 4.0.0) to clear their advisories, and
   refreshes the seeded lockfile. `picomatch` has no fixed release yet, so `npm audit` still reports

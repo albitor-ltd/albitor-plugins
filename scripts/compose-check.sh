@@ -7,7 +7,7 @@
 # The parser and composer live in albitor-ltd/albitor (app/core), so a checkout is required. A
 # throwaway go.work joins it to tests/compose; nothing in either repository changes.
 # --build also runs npm install (the lockfile is the app's, see install_web), check, test and build
-# in the composed web/ (needs node >= 22.17; CI pins 24.22.1; on npm < 11 the install
+# in the composed web/ (needs node >= 22.17; CI pins 24.22.3; on npm < 11 the install
 # runs under npm@11.21.0 via npx, as npm 10.9 crashes on a lockfile-less install).
 # --journeys (with --build) then runs the test-playwright harness over the composed default shell:
 # the api-go tree is added, the harness's own unit tests run, and the journeys run against the

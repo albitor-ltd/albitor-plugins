@@ -117,7 +117,7 @@ func TestSeededTreeCarriesNoOfflineLayer(t *testing.T) {
 		}
 	}
 	pkg := string(res.Files["web/package.json"])
-	for _, dep := range []string{`"@tanstack/svelte-query": "6.3.2"`, `"fake-indexeddb": "6.2.5"`} {
+	for _, dep := range []string{`"@tanstack/svelte-query": "6.4.1"`, `"fake-indexeddb": "6.2.8"`} {
 		if !strings.Contains(pkg, dep) {
 			t.Errorf("web/package.json lacks %s", dep)
 		}
