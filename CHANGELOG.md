@@ -8,6 +8,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ### Added
 
+- `deploy-hosted` `0.9.3` (Refs albitor-ltd/albitor#5532; tag follows the merge). The
+  `gateway-services` skill's manifest example no longer shows a concrete model alias (a UK app copied
+  one that is EU-only); it says to declare exactly the alias the "Platform services" section names.
+
 - `deploy-hosted` `0.9.2` (Refs albitor-ltd/albitor#5528, albitor-ltd/albitor-plugins#310; tag
   follows the merge). The `gateway-services` skill and gateway example read the Bedrock model from
   `BEDROCK_MODEL` (`gateway.Model`, `gateway.Models`, `ErrModelNotConfigured`) and never write an

@@ -40,8 +40,11 @@ verify, and that is why this client exists.
        - service: textract
          features: [tables, forms]   # optional; narrows what the app may ask for
        - service: bedrock
-         models: [claude-haiku]      # catalogue aliases, never model ids or ARNs
+         models: [<alias>]           # catalogue aliases, never model ids or ARNs
    ```
+
+   Declare exactly the alias the "Platform services" section of your brief names; never pick one
+   from an example, because some aliases are not available in every residency.
 
    **The manifest is the one place a model is named.** The platform sets `BEDROCK_MODEL` (the first
    declared alias) and `BEDROCK_MODELS` (every declared alias, comma-joined) in the app's
