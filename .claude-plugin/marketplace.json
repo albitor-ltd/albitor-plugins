@@ -244,8 +244,8 @@
         "source": "git-subdir",
         "url": "albitor-ltd/albitor-plugins",
         "path": "plugins/deploy-hosted",
-        "ref": "deploy-hosted/v0.9.2",
-        "sha": "3224dcba71493a560270c2a626d451fd14830571"
+        "ref": "deploy-hosted/v0.9.3",
+        "sha": "1933188267da7c834b58a2ac5b6a5547a6614e4f"
       },
       "description": "The deploy-target plugin for the hosted lane: no infrastructure in the repository, the platform compiles albitor.yaml and deploys it. Ships the managed CI workflow that checks the manifest and builds and tests the API and the web app.",
       "category": "development",
