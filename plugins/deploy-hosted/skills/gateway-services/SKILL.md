@@ -206,13 +206,12 @@ Albitor, the end user sees the feature unavailable. Do not wrap `Call` in a retr
 client's retries already spend the app's own rate budget.
 
 **A queue consumer never acks a refused job as a success.** A refusal (`gateway.Refused(err)`)
-cannot succeed on retry, so do not re-enqueue it, do not swallow the error and return nil, and do
-not leave the record "processing". Mark the record failed with a reason the owner can read and show
-the user `UserMessage` against it. Report the message in `failed` (`gateway.WriteResult(w, failed)`)
-only on its last receive (`m.ReceiveCount >= max_receives`, the value in the manifest's queue
-entry, default 3), so it then lands in the dead-letter queue where it is visible instead of
-vanishing as done; before that, answer it as handled. Marking the record failed must be idempotent:
-a redelivered message for a record already failed changes nothing.
+cannot succeed on retry, so do not re-enqueue it and do not report it in `failed`. Mark the record
+failed (idempotently: a redelivered message changes nothing) with a reason the owner can read, show
+the user `UserMessage` against it, and answer the message as handled. The failed record is what
+makes the refusal visible instead of vanishing as done. A transient fault (a 5xx, a 503, an
+upstream error) is different: report that message in `failed` (`gateway.WriteResult(w, failed)`)
+so the queue retries it and then dead-letters it.
 
 ## Denial of wallet: a gateway call is the owner's money
 
