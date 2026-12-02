@@ -197,20 +197,22 @@ a `400` is a build bug in the request shape, never retry it:
 | `429` | `errors.Is(err, gateway.ErrRateLimited)` | The client has already retried with jittered, capped backoff and given up, or returned at once because the wait asked for is over its 5 second cap: answer "busy, try again shortly" |
 | anything else | `*gateway.Error` | A fault: log the error text (code, and `Field`/`Detail` on a 400) and `RequestID` against the correlation id, answer an opaque 500 through `apikit.WriteFailure` |
 
-`gateway.Unavailable(err)` (also `gateway.Refused(err)`) is true for the 402 rows and the 403 row; check `DailyLimitReached` first.
-`gateway.UserMessage(err)` returns the plain text to show for any of them and whether `err` was
-one; answer with it (at the status the route already uses for "unavailable"), never
-`apikit.WriteFailure`'s opaque 500, which hides the cause from the person.
+`gateway.Unavailable(err)` (also `gateway.Refused(err)`) is true for the 402 rows and the 403 row;
+check `DailyLimitReached` first. `gateway.UserMessage(err)` returns the plain text to show for any
+of them and whether `err` was one; answer with it (at the status the route already uses for
+"unavailable"), never `apikit.WriteFailure`'s opaque 500, which hides the cause from the person.
+Never show a user the code, a credit figure or the word "credits"; the owner sees spend in
+Albitor, the end user sees the feature unavailable. Do not wrap `Call` in a retry loop: the
+client's retries already spend the app's own rate budget.
 
-**A queue consumer never acks a refused job as a success.** When the call inside a message handler
-returns a refusal (`gateway.Refused(err)`), do not re-enqueue (it cannot succeed on retry), do not
-swallow the error and return nil, and do not leave the record "processing": mark the record failed
-with a reason the owner can read, show the user `UserMessage` against that record, and report the
-message in `failed` (`gateway.WriteResult(w, failed)`) so it is retried at most `max_receives`
-times and then lands in the dead-letter queue where it is visible, instead of vanishing as done. Never show a user the code, a credit
-figure or the word "credits"; the owner sees spend in Albitor, the end user sees the feature
-unavailable. Do not wrap `Call` in a retry loop: the client's retries already spend the app's own
-rate budget.
+**A queue consumer never acks a refused job as a success.** A refusal (`gateway.Refused(err)`)
+cannot succeed on retry, so do not re-enqueue it, do not swallow the error and return nil, and do
+not leave the record "processing". Mark the record failed with a reason the owner can read and show
+the user `UserMessage` against it. Report the message in `failed` (`gateway.WriteResult(w, failed)`)
+only on its last receive (`m.ReceiveCount >= max_receives`, the value in the manifest's queue
+entry, default 3), so it then lands in the dead-letter queue where it is visible instead of
+vanishing as done; before that, answer it as handled. Marking the record failed must be idempotent:
+a redelivered message for a record already failed changes nothing.
 
 ## Denial of wallet: a gateway call is the owner's money
 
