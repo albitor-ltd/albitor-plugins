@@ -215,7 +215,7 @@ feature `tables`, `forms`, `queries`. `SIGNATURES` and `LAYOUT` are not offered.
 
 | Field | | Rule |
 | --- | --- | --- |
-| `modelId` | req | a catalogue alias you declared under `models` (`claude-haiku`, `claude-sonnet`, `claude-opus`, `nova-micro`, ...), never an AWS model id or ARN |
+| `modelId` | req | the value of `gateway.Model(os.Getenv)` (the `BEDROCK_MODEL` env var, the first alias declared under `models`); never an alias literal, an AWS model id or an ARN. In the examples below `<BEDROCK_MODEL>` stands for that value |
 | `messages` | req | 1 to 256 turns: `{role: "user"\|"assistant", content: [block, ...]}`, 1 to 64 blocks each |
 | `system` | opt | up to 16 blocks, each `{text}` or `{cachePoint}`, one of the two |
 | `inferenceConfig` | opt | `{maxTokens?, temperature?, topP?, stopSequences?}`: `temperature` and `topP` 0 to 1, up to 4 stop sequences of 64 bytes. `maxTokens` above the model's cap is `400` (not clamped); unset means 4,096 |
@@ -263,7 +263,7 @@ Exact blocks (one per media type; `bytes` is base64 of the file):
 A whole request with a video:
 
 ```json
-{"modelId": "nova-lite", "messages": [{"role": "user", "content": [
+{"modelId": "<BEDROCK_MODEL>", "messages": [{"role": "user", "content": [
   {"text": "What happens in this clip?"},
   {"video": {"format": "mp4", "source": {"uploadHandle": "01ARZ3NDEKTSV4RRFFQ69G5FAV"}}}]}]}
 ```
@@ -290,7 +290,7 @@ underscores**, so `invoice-2026-11` is valid and `invoice_2026.11.pdf` is `400`.
 an `s3Location` source, a cache `ttl`. Do not paste a Bedrock SDK input struct.
 
 ```json
-{"modelId": "claude-haiku",
+{"modelId": "<BEDROCK_MODEL>",
  "system": [{"text": "Answer in one sentence."}],
  "messages": [{"role": "user", "content": [{"text": "What is a hosted app?"}]}],
  "inferenceConfig": {"maxTokens": 300, "temperature": 0.2}}
