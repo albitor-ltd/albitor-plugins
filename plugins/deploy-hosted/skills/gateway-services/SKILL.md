@@ -43,6 +43,16 @@ verify, and that is why this client exists.
          models: [claude-haiku]      # catalogue aliases, never model ids or ARNs
    ```
 
+   **The manifest is the one place a model is named.** The platform sets `BEDROCK_MODEL` (the first
+   declared alias) and `BEDROCK_MODELS` (every declared alias, comma-joined) in the app's
+   environment. Read the model with `gateway.Model(os.Getenv)` and put it in the request's
+   `modelId`; never write an alias, an AWS model id or an ARN as a literal in code, in a default or
+   in a test fixture for the real path. A literal the manifest does not declare is a build
+   failure, and one that drifts from the declared list is `403 not_declared` at runtime. Resolve it
+   once at startup: `gateway.ErrModelNotConfigured` (no `models` declared under `bedrock`) is a
+   build bug, so stop wiring the feature with that text rather than fall back to a model of your
+   own. To change the model, change `models` in the manifest.
+
    Residency, rate limits, Regions, quotas and model ids are platform-owned and refused in the
    manifest. The platform sets `ALBITOR_SERVICES_URL` and the role's permission to call the gateway
    at deploy.
@@ -183,14 +193,25 @@ a `400` is a build bug in the request shape, never retry it:
 | --- | --- | --- |
 | `402 cap_reached` | `at, ok := gateway.DailyLimitReached(err)` | Say "daily limit reached, back at `at`" ("tomorrow" when `at` is zero). Do not retry, and do not queue the work to retry later |
 | `402 credits_exhausted` | `errors.Is(err, gateway.ErrCreditsExhausted)` | Treat the feature as unavailable: tell the user it is unavailable right now and carry on. Do not retry, and do not queue the work to retry later |
-| `403` (`not_declared`, `service_disabled`, `app_disabled`, residency) | `errors.Is(err, gateway.ErrForbidden)` | The same: unavailable. A `not_declared` is a build bug, so log it once at startup of the feature |
+| `403` (`not_declared`, `service_disabled`, `app_disabled`, residency) | `errors.Is(err, gateway.ErrForbidden)` | The same: unavailable, with a clear message, not a generic failure. A `not_declared` (`gateway.NotDeclared(err)`) is a build bug: the call named a service, feature or model the manifest does not declare, so log the error text once and show `gateway.UserMessage(err)` |
 | `429` | `errors.Is(err, gateway.ErrRateLimited)` | The client has already retried with jittered, capped backoff and given up, or returned at once because the wait asked for is over its 5 second cap: answer "busy, try again shortly" |
 | anything else | `*gateway.Error` | A fault: log the error text (code, and `Field`/`Detail` on a 400) and `RequestID` against the correlation id, answer an opaque 500 through `apikit.WriteFailure` |
 
-`gateway.Unavailable(err)` is true for the 402 rows and the 403 row; check `DailyLimitReached` first. Never show a user the code, a credit
-figure or the word "credits"; the owner sees spend in Albitor, the end user sees the feature
-unavailable. Do not wrap `Call` in a retry loop: the client's retries already spend the app's own
-rate budget.
+`gateway.Unavailable(err)` (also `gateway.Refused(err)`) is true for the 402 rows and the 403 row;
+check `DailyLimitReached` first. `gateway.UserMessage(err)` returns the plain text to show for any
+of them and whether `err` was one; answer with it (at the status the route already uses for
+"unavailable"), never `apikit.WriteFailure`'s opaque 500, which hides the cause from the person.
+Never show a user the code, a credit figure or the word "credits"; the owner sees spend in
+Albitor, the end user sees the feature unavailable. Do not wrap `Call` in a retry loop: the
+client's retries already spend the app's own rate budget.
+
+**A queue consumer never acks a refused job as a success.** A refusal (`gateway.Refused(err)`)
+cannot succeed on retry, so do not re-enqueue it and do not report it in `failed`. Mark the record
+failed (idempotently: a redelivered message changes nothing) with a reason the owner can read, show
+the user `UserMessage` against it, and answer the message as handled. The failed record is what
+makes the refusal visible instead of vanishing as done. A transient fault (a 5xx, a 503, an
+upstream error) is different: report that message in `failed` (`gateway.WriteResult(w, failed)`)
+so the queue retries it and then dead-letters it.
 
 ## Denial of wallet: a gateway call is the owner's money
 

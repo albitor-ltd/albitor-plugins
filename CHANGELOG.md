@@ -8,6 +8,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ### Added
 
+- `deploy-hosted` `0.9.2` (Refs albitor-ltd/albitor#5528, albitor-ltd/albitor-plugins#310; tag
+  follows the merge). The `gateway-services` skill and gateway example read the Bedrock model from
+  `BEDROCK_MODEL` (`gateway.Model`, `gateway.Models`, `ErrModelNotConfigured`) and never write an
+  alias literal; a `403 not_declared` and the other gateway refusals now have `gateway.NotDeclared`,
+  `gateway.Refused` and `gateway.UserMessage` for a clear end-user message, and the skill says a
+  queue consumer marks a refused job failed and reports it in `failed` rather than acking it.
+
 - `deploy-hosted` `0.9.0`, `object-s3` `0.3.0` (Refs albitor-ltd/albitor#5486 items 7 and 8; tags
   follow the merge). Limits and local paths stop being per-tier. object-s3: the size and type limits
   are written once, in the API's `Policy`; `GET /api/files/limits` (`Policy.Limits()`) serves them,
