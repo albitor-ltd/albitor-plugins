@@ -22,3 +22,8 @@ dns_mode = "none"
 # AWS emails a confirmation link that must be accepted. Empty subscribes nobody; the topic is the
 # alarm_topic_arn output, so a chat webhook or a pager can subscribe to it instead.
 alarm_email = ""
+
+# Set true only when the app's chosen AI provider is Amazon Bedrock. The function role may then
+# call Bedrock in this account (no key; the model id comes from the AI_MODEL config entry in
+# albitor.yaml). Leave false for any other provider: its key is a secret the app reads.
+bedrock_enabled = false

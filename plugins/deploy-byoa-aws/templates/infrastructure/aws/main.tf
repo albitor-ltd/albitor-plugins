@@ -28,9 +28,33 @@ locals {
     for k, v in {
       "services.objects" = try(local.manifest.services.objects, [])
       "schedules"        = try(local.manifest.schedules, [])
-      "config"           = try(local.manifest.config, [])
     } : k if v != null && v != []
   ]
+
+  # Runtime config: a non-secret entry (secret false or absent) becomes a function environment
+  # variable; a secret entry (secret: true, no value) adds none, the function reads it from the
+  # secret store under secrets_parameter_prefix at call time.
+  config_entries = try(local.manifest.config, null) == null ? [] : local.manifest.config
+  config_env_list = [
+    for e in local.config_entries : {
+      key   = try(tostring(e.key), "")
+      value = try(tostring(e.value), "")
+    } if !try(e.secret, false)
+  ]
+  config_env_keys = [for e in local.config_env_list : e.key]
+  # Names Lambda, the adapter, the platform or the stack's own wiring own. A table's variable is
+  # compared by name, so a config entry can never silently replace one.
+  config_reserved_prefixes = try(module.api[0].reserved_environment_prefixes, ["AWS_", "AUTH_"])
+  config_reserved = [
+    for k in local.config_env_keys : k
+    if anytrue([for p in local.config_reserved_prefixes : startswith(k, p)]) || k == "PORT" || contains(keys(module.data.table_env), k)
+  ]
+  config_invalid = [for k in local.config_env_keys : k if !can(regex("^[A-Z][A-Z0-9_]{0,63}$", k))]
+  config_duplicate = distinct([
+    for i, k in local.config_env_keys : k if contains(slice(local.config_env_keys, 0, i), k)
+  ])
+  # Grouped by key so a duplicate reaches its own refusal below instead of failing here.
+  config_env = { for k, vs in { for e in local.config_env_list : e.key => e.value... } : k => vs[0] }
 
   name_prefix = "${var.project_name}-${var.environment}"
 
@@ -102,7 +126,19 @@ resource "terraform_data" "manifest" {
     }
     precondition {
       condition     = length(local.unsupported) == 0
-      error_message = "albitor.yaml declares ${join(", ", local.unsupported)}, which deploy-byoa-aws does not render yet. It renders site, http, services.tables and services.auth. Remove the block, or switch to a deploy target that supports it."
+      error_message = "albitor.yaml declares ${join(", ", local.unsupported)}, which deploy-byoa-aws does not render yet. It renders site, http, services.tables, services.auth and config. Remove the block, or switch to a deploy target that supports it."
+    }
+    precondition {
+      condition     = length(local.config_invalid) == 0
+      error_message = "config keys must match ^[A-Z][A-Z0-9_]{0,63}$; refused: ${join(", ", local.config_invalid)}."
+    }
+    precondition {
+      condition     = length(local.config_reserved) == 0
+      error_message = "config declares ${join(", ", local.config_reserved)}, which Lambda, the adapter, the platform or a table own (${join(", ", [for p in local.config_reserved_prefixes : "${p}*"])}, PORT, a table variable). Rename the entry; a secret is a secret: true entry with no value."
+    }
+    precondition {
+      condition     = length(local.config_duplicate) == 0
+      error_message = "config declares ${join(", ", local.config_duplicate)} more than once."
     }
     precondition {
       condition     = local.site == null || local.static_output == "web/build"
@@ -116,7 +152,7 @@ resource "terraform_data" "manifest" {
 }
 
 module "data" {
-  source = "git::https://github.com/albitor-ltd/albitor-plugins.git//plugins/deploy-byoa-aws/modules/data?ref=deploy-byoa-aws/v0.11.1"
+  source = "git::https://github.com/albitor-ltd/albitor-plugins.git//plugins/deploy-byoa-aws/modules/data?ref=deploy-byoa-aws/v0.12.0"
 
   name_prefix         = local.name_prefix
   tables              = local.tables
@@ -124,7 +160,7 @@ module "data" {
 }
 
 module "auth" {
-  source = "git::https://github.com/albitor-ltd/albitor-plugins.git//plugins/deploy-byoa-aws/modules/auth?ref=deploy-byoa-aws/v0.11.1"
+  source = "git::https://github.com/albitor-ltd/albitor-plugins.git//plugins/deploy-byoa-aws/modules/auth?ref=deploy-byoa-aws/v0.12.0"
   count  = local.auth == null ? 0 : 1
 
   name_prefix         = local.name_prefix
@@ -141,7 +177,7 @@ module "auth" {
 }
 
 module "api" {
-  source = "git::https://github.com/albitor-ltd/albitor-plugins.git//plugins/deploy-byoa-aws/modules/api?ref=deploy-byoa-aws/v0.11.1"
+  source = "git::https://github.com/albitor-ltd/albitor-plugins.git//plugins/deploy-byoa-aws/modules/api?ref=deploy-byoa-aws/v0.12.0"
   count  = local.http == null ? 0 : 1
 
   name_prefix = local.name_prefix
@@ -149,7 +185,13 @@ module "api" {
   build_root  = var.build_root
   binary      = local.api_binary
   environment = merge(module.data.table_env, try(module.auth[0].env, {}))
-  table_arns  = module.data.table_arns
+
+  # Non-secret config entries from the manifest. A refused name is held back here so the plan stops at the stack's own check with its message; the module refuses it again.
+  config_environment = { for k, v in local.config_env : k => v if !contains(local.config_reserved, k) && !contains(local.config_invalid, k) }
+  table_arns         = module.data.table_arns
+
+  # Opt-in, in terraform.tfvars: only when the app's chosen AI provider is Amazon Bedrock.
+  bedrock_enabled = var.bedrock_enabled
 
   secrets_parameter_prefix = local.secrets_parameter_prefix
 
@@ -160,7 +202,7 @@ module "api" {
 }
 
 module "site" {
-  source = "git::https://github.com/albitor-ltd/albitor-plugins.git//plugins/deploy-byoa-aws/modules/site?ref=deploy-byoa-aws/v0.11.1"
+  source = "git::https://github.com/albitor-ltd/albitor-plugins.git//plugins/deploy-byoa-aws/modules/site?ref=deploy-byoa-aws/v0.12.0"
   count  = local.site == null ? 0 : 1
 
   providers = {
@@ -186,7 +228,7 @@ module "site" {
 }
 
 module "alarms" {
-  source = "git::https://github.com/albitor-ltd/albitor-plugins.git//plugins/deploy-byoa-aws/modules/alarms?ref=deploy-byoa-aws/v0.11.1"
+  source = "git::https://github.com/albitor-ltd/albitor-plugins.git//plugins/deploy-byoa-aws/modules/alarms?ref=deploy-byoa-aws/v0.12.0"
 
   name_prefix   = local.name_prefix
   api_enabled   = local.http != null

@@ -37,3 +37,18 @@ output "secrets_parameter_prefix" {
   description = "The SSM path prefix the function may read its secrets under; empty when it has no grant."
   value       = var.secrets_parameter_prefix
 }
+
+output "bedrock_policy" {
+  description = "The name of the Amazon Bedrock invoke policy on the function's role, or empty when bedrock_enabled is false and there is none."
+  value       = try(aws_iam_role_policy.bedrock[0].name, "")
+}
+
+output "environment_variables" {
+  description = "The function's environment: the config entries, tables and auth variables, and the adapter's. Holds no secret: those are read from the secret store."
+  value       = aws_lambda_function.api.environment[0].variables
+}
+
+output "reserved_environment_prefixes" {
+  description = "Environment variable name prefixes a manifest config entry may not use (PORT is refused too)."
+  value       = local.reserved_environment_prefixes
+}

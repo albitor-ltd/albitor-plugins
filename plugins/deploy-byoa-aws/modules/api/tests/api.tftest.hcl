@@ -283,3 +283,44 @@ run "a_customer_managed_key_adds_decrypt_on_that_key_only" {
     error_message = "kms:Decrypt is granted on the named key and only then"
   }
 }
+
+run "no_bedrock_grant_by_default" {
+  command = plan
+
+  assert {
+    condition     = length(aws_iam_role_policy.bedrock) == 0 && length(data.aws_iam_policy_document.bedrock) == 0
+    error_message = "by default the function has no Bedrock permission"
+  }
+}
+
+run "bedrock_enabled_grants_exactly_the_four_invoke_calls" {
+  command = plan
+  variables {
+    bedrock_enabled = true
+  }
+
+  assert {
+    condition     = length(aws_iam_role_policy.bedrock) == 1
+    error_message = "one inline policy for Bedrock"
+  }
+  assert {
+    condition = sort(flatten(data.aws_iam_policy_document.bedrock[0].statement[*].actions)) == sort([
+      "bedrock:Converse",
+      "bedrock:ConverseStream",
+      "bedrock:InvokeModel",
+      "bedrock:InvokeModelWithResponseStream",
+    ])
+    error_message = "exactly the four invoke calls"
+  }
+  assert {
+    condition     = alltrue([for a in flatten(data.aws_iam_policy_document.bedrock[0].statement[*].actions) : !strcontains(a, "*")])
+    error_message = "no wildcard action"
+  }
+  assert {
+    condition = length(flatten(data.aws_iam_policy_document.bedrock[0].statement[*].resources)) == 2 && alltrue([
+      for r in flatten(data.aws_iam_policy_document.bedrock[0].statement[*].resources) :
+      startswith(r, "arn:aws:bedrock:*:") && (endswith(r, ":foundation-model/*") || endswith(r, ":inference-profile/*"))
+    ])
+    error_message = "foundation models and inference profiles only, never *"
+  }
+}

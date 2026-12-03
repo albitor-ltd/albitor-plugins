@@ -328,12 +328,121 @@ run "a_manifest_that_needs_what_the_target_does_not_render_is_refused_schedules"
   expect_failures = [terraform_data.manifest]
 }
 
-run "a_manifest_that_needs_what_the_target_does_not_render_is_refused_config" {
+run "non_secret_config_reaches_the_function_and_secret_entries_do_not" {
   command = plan
   variables {
-    manifest_path = "fixtures/unsupported-config.yaml"
+    manifest_path = "fixtures/config.yaml"
+  }
+
+  assert {
+    condition = (
+      module.api[0].environment_variables["AI_MODEL"] == "anthropic.claude-sonnet-4-5" &&
+      module.api[0].environment_variables["AI_MODEL_SUMMARY"] == "amazon.nova-lite-v1:0" &&
+      module.api[0].environment_variables["PLAIN_NUMBER"] == "3"
+    )
+    error_message = "each non-secret config entry is an environment variable of the function"
+  }
+  assert {
+    condition     = module.api[0].environment_variables["EMPTY_FLAG"] == ""
+    error_message = "a non-secret entry with no value defaults to the empty string"
+  }
+  assert {
+    condition     = !contains(keys(module.api[0].environment_variables), "OPENAI_API_KEY")
+    error_message = "a secret entry adds no environment variable: the function reads it from the secret store"
+  }
+  assert {
+    condition     = module.api[0].environment_variables["ALBITOR_TABLE_DATA"] == "plantrain-dev-data"
+    error_message = "the table environment is still handed over beside the config"
+  }
+}
+
+run "a_secret_entry_may_use_any_name_since_it_adds_no_variable" {
+  command = plan
+  variables {
+    manifest_path = "fixtures/config-secret-reserved.yaml"
+  }
+
+  assert {
+    condition     = !contains(keys(module.api[0].environment_variables), "ALBITOR_NOTE")
+    error_message = "a secret entry never reaches the environment"
+  }
+}
+
+run "config_naming_an_aws_variable_is_refused" {
+  command = plan
+  variables {
+    manifest_path = "fixtures/config-bad-aws.yaml"
   }
   expect_failures = [terraform_data.manifest]
+}
+
+run "config_naming_the_adapter_port_is_refused" {
+  command = plan
+  variables {
+    manifest_path = "fixtures/config-bad-lwa.yaml"
+  }
+  expect_failures = [terraform_data.manifest]
+}
+
+run "config_naming_port_is_refused" {
+  command = plan
+  variables {
+    manifest_path = "fixtures/config-bad-port.yaml"
+  }
+  expect_failures = [terraform_data.manifest]
+}
+
+run "config_naming_a_table_variable_is_refused" {
+  command = plan
+  variables {
+    manifest_path = "fixtures/config-bad-albitor.yaml"
+  }
+  expect_failures = [terraform_data.manifest]
+}
+
+run "config_naming_an_auth_variable_is_refused" {
+  command = plan
+  variables {
+    manifest_path = "fixtures/config-bad-auth.yaml"
+  }
+  expect_failures = [terraform_data.manifest]
+}
+
+run "config_with_a_name_the_environment_cannot_hold_is_refused" {
+  command = plan
+  variables {
+    manifest_path = "fixtures/config-bad-lower.yaml"
+  }
+  expect_failures = [terraform_data.manifest]
+}
+
+run "a_duplicate_config_key_is_refused" {
+  command = plan
+  variables {
+    manifest_path = "fixtures/config-duplicate.yaml"
+  }
+  expect_failures = [terraform_data.manifest]
+}
+
+run "bedrock_is_off_unless_asked_for" {
+  command = plan
+
+  assert {
+    condition     = module.api[0].bedrock_policy == ""
+    error_message = "no Bedrock grant by default"
+  }
+}
+
+run "bedrock_enabled_in_tfvars_grants_the_function_role" {
+  command = plan
+  variables {
+    bedrock_enabled = true
+  }
+
+  assert {
+    condition     = module.api[0].bedrock_policy == "bedrock"
+    error_message = "the api module attaches the Bedrock invoke policy"
+  }
 }
 
 run "another_manifest_version_is_refused" {

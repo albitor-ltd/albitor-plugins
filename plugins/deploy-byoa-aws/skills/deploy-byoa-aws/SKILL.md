@@ -24,12 +24,30 @@ weaken the checks the pipeline runs (the tests and the receipts).
 | --- | --- |
 | Add or change a table | `services.tables` in `albitor.yaml` (up to five; a table dropped from the manifest fails the apply while `deletion_protection` is on) |
 | Serve the site on a domain, or choose who hears about alarms | `infrastructure/aws/terraform.tfvars` (`dns_mode`, `domain_name`, `parent_zone_id`, `domain_ready`, `alarm_email`) |
+| Give the function a setting (a model id, a flag) | `config` in `albitor.yaml`: `- key: NAME` and `value:`; it becomes the environment variable `NAME` |
+| Give the function a secret (an API key) | `config` in `albitor.yaml`: `- key: NAME` and `secret: true`, no value; the function reads it from the secret store |
+| Let the function call Amazon Bedrock | `bedrock_enabled = true` in `infrastructure/aws/terraform.tfvars`, only when the app's chosen AI provider is Amazon Bedrock |
 
-The stack renders `site`, `http` (runtime `go`), `services.tables` and `services.auth` (a Cognito
-pool, public client and groups; the function gets `AUTH_USER_POOL_ID` and `AUTH_CLIENT_ID`). It
-refuses, at plan time, a manifest that declares `services.objects`, `schedules` or `config`, a runtime
-other than `go`, or build outputs other than `web/build` and `api/dist`. Do not work around the
-refusal: remove the block or choose another deploy target.
+The stack renders `site`, `http` (runtime `go`), `services.tables`, `services.auth` (a Cognito
+pool, public client and groups; the function gets `AUTH_USER_POOL_ID` and `AUTH_CLIENT_ID`) and
+`config`. It refuses, at plan time, a manifest that declares `services.objects` or `schedules`, a
+runtime other than `go`, or build outputs other than `web/build` and `api/dist`. Do not work around
+the refusal: remove the block or choose another deploy target.
+
+`config` entries without `secret: true` are environment variables of the function (`value` defaults
+to empty). `secret: true` entries add no variable: the app reads them from the secret store through
+`ALBITOR_SECRETS_PARAMETER_PREFIX`. The plan is refused for a non-secret key that is `AWS_*`, `PORT`,
+`AUTH_*`, `ALBITOR_TABLE_*`, `ALBITOR_QUEUE_*`, `ALBITOR_LOCAL*` or `ALBITOR_SECRETS_PARAMETER_PREFIX`, that is not upper-case letters, digits and `_`, or that appears twice.
+
+An app that calls an AI model declares the model as a non-secret entry, `AI_MODEL` (or
+`AI_MODEL_<NEEDSLUG>` when it has several AI needs), and reads it with `os.Getenv` at call time,
+never as a literal in code. A provider that needs a key declares it as a `secret: true` entry.
+Amazon Bedrock needs no key: set `bedrock_enabled = true` in `infrastructure/aws/terraform.tfvars`
+only when the app's chosen AI provider is Amazon Bedrock. The `api` module then grants the function
+role the four invoke calls (`InvokeModel`, `InvokeModelWithResponseStream`, `Converse`,
+`ConverseStream`) on foundation models and this account's inference profiles, and the app signs with
+the role's default AWS credentials. Leave it false otherwise; do not write an IAM policy of your
+own, the module owns the only sanctioned Bedrock grant.
 
 Who can sign in is handled for you: every `dev` deploy seeds the demo and verifier accounts
 (`scripts/seed-platform-accounts.sh`, under the deploy role, passwords from the app's secret store),
