@@ -58,6 +58,20 @@ variable "environment" {
   }
 }
 
+variable "config_environment" {
+  description = "Non-secret config entries from the manifest, set as environment variables of the function. Names Lambda, the adapter, the platform or auth own are refused, and so is a name the environment variable already sets."
+  type        = map(string)
+  default     = {}
+
+  validation {
+    condition = alltrue([
+      for k, v in var.config_environment :
+      can(regex("^[A-Z][A-Z0-9_]{0,63}$", k)) && k != "PORT" && !startswith(k, "AWS_") && !startswith(k, "ALBITOR_TABLE_") && !startswith(k, "ALBITOR_QUEUE_") && !startswith(k, "ALBITOR_LOCAL") && !startswith(k, "ALBITOR_SECRETS_PARAMETER_PREFIX") && !startswith(k, "AUTH_")
+    ])
+    error_message = "config names must match ^[A-Z][A-Z0-9_]{0,63}$ and must not be PORT or start with a reserved prefix."
+  }
+}
+
 variable "table_arns" {
   description = "ARNs of the tables the function may use."
   type        = list(string)
@@ -111,6 +125,12 @@ variable "user_admin_enabled" {
     condition     = !var.user_admin_enabled || var.user_pool_arn != ""
     error_message = "user_admin_enabled needs user_pool_arn: the grant names exactly one pool."
   }
+}
+
+variable "bedrock_enabled" {
+  description = "Grant the function role the four Amazon Bedrock invoke calls on foundation models and inference profiles in this account. True only when the app's AI provider is Amazon Bedrock."
+  type        = bool
+  default     = false
 }
 
 variable "lambda_adapter_layer_arn" {

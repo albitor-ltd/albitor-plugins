@@ -8,6 +8,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ### Added
 
+- `deploy-byoa-aws` `0.12.0`, `api-go` `0.13.0` (Refs albitor-ltd/albitor#5529 part C; tags follow
+  the merge). deploy-byoa-aws no longer refuses `config`: a non-secret entry becomes an environment
+  variable of the API function (`value` defaults to empty) and a `secret: true` entry adds none (it
+  is read from the secret store). The plan refuses a non-secret key that is `AWS_*`, `PORT`,
+  `AUTH_*`, `ALBITOR_TABLE_*`, `ALBITOR_QUEUE_*`, `ALBITOR_LOCAL*` or `ALBITOR_SECRETS_PARAMETER_PREFIX`, is not `^[A-Z][A-Z0-9_]{0,63}$`, or is declared twice; `renders` gains
+  `config`. New opt-in `bedrock_enabled` (default false, `terraform.tfvars`) makes the `api` module
+  attach a policy with `bedrock:InvokeModel`, `InvokeModelWithResponseStream`, `Converse` and
+  `ConverseStream` on foundation models and this account's inference profiles, no wildcard action;
+  the app signs with the function role. The root's module `ref`s follow to
+  `deploy-byoa-aws/v0.12.0`. api-go: "Calling an LLM supplier from the API" reads the model id from
+  the config key the task names (`AI_MODEL`, or `AI_MODEL_<NEEDSLUG>` for several AI needs), never
+  `LLM_MODEL`, with no default in code; a direct provider's key is the named secret and Amazon
+  Bedrock has no key (the function role signs). Fixes the skill telling builders to declare `config`
+  entries the BYOA stack refused.
+
 - `deploy-hosted` `0.9.3` (Refs albitor-ltd/albitor#5532; tag follows the merge). The
   `gateway-services` skill's manifest example no longer shows a concrete model alias (a UK app copied
   one that is EU-only); it says to declare exactly the alias the "Platform services" section names.

@@ -484,12 +484,21 @@ Worked example in `examples/api/internal/supplier/` (copy to the same path; stan
 When the app calls a model directly (the Anthropic API, say) rather than through the platform
 gateway:
 
-- **The model id comes from config, with no default in code.** Read it from the `config` entry
-  (`os.Getenv("LLM_MODEL")`; declare `- key: LLM_MODEL` in `config`, not secret, with the value the person gave) and, when it is empty, fail clearly at start or on first use
-  (`LLM_MODEL is not set`). A default in code is a model id from training memory, and a retired id
-  is a `404` on every call that reads like a missing key. Never put a model id in a Go constant or
-  a default. The id itself comes from the person or from the supplier's live model list at the
-  time, never from memory.
+- **The model id comes from config, with no default in code.** Read it with `os.Getenv` at call
+  time from the config key the build task names. That key is `AI_MODEL` unless the task says
+  otherwise; an app with several AI needs has one key per need, `AI_MODEL_<NEEDSLUG>` (for example
+  `AI_MODEL_SUMMARY`), and the task names each. Declare each as a non-secret `config` entry
+  (`- key: AI_MODEL`, `value:` the model id the person picked). When it is empty, fail clearly at
+  start or on first use (`AI_MODEL is not set`). A default in code is a model id from training
+  memory, and a retired id is a `404` on every call that reads like a missing key. Never put a
+  model id in a Go constant, a default or a test fixture's request. The id comes from the person's
+  pick, never from memory. Do not name the key `LLM_MODEL`.
+- **A direct provider's key is a secret.** The key is the secret the task names: a `secret: true`
+  `config` entry with no value, read from the app's secret store as in "Read secrets from the app's
+  secret store", never from an environment variable and never in code. For Amazon Bedrock there is
+  no key: the function role signs the request with its default AWS credentials, and the model id
+  still comes from `AI_MODEL`. (On the BYOA AWS target the stack grants Bedrock only when
+  `bedrock_enabled = true` is set in `infrastructure/aws/terraform.tfvars`; do not write IAM.)
 - **No sampling parameters.** Do not send `temperature`, `top_p` or `top_k`. Current models reject
   or ignore them (a `400` on some), and the request that works without them is the one to ship.
 - **`max_tokens` leaves room for thinking.** Thinking tokens count against `max_tokens`. Set
@@ -498,13 +507,17 @@ gateway:
   token answer, send at least 5,000. With thinking off, size it to the expected output only.
 
 ```go
-func llmModel(getenv func(string) string) (string, error) {
-	m := getenv("LLM_MODEL")
+// llmModel reads the model id from the config key the task names (AI_MODEL, or
+// AI_MODEL_<NEEDSLUG> for one of several needs).
+func llmModel(getenv func(string) string, key string) (string, error) {
+	m := getenv(key)
 	if m == "" {
-		return "", errors.New("LLM_MODEL is not set") // no default: say what is missing
+		return "", errors.New(key + " is not set") // no default: say what is missing
 	}
 	return m, nil
 }
+
+// m, err := llmModel(os.Getenv, "AI_MODEL")
 
 func maxTokens(thinkingBudget, expectedOutput int) int {
 	return thinkingBudget + expectedOutput // never less than thinkingBudget

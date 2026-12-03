@@ -105,6 +105,12 @@ variable "deletion_protection" {
   default     = true
 }
 
+variable "bedrock_enabled" {
+  description = "Let the function call Amazon Bedrock in this account (InvokeModel, InvokeModelWithResponseStream, Converse, ConverseStream on foundation models and inference profiles). Set true only when the app's chosen AI provider is Amazon Bedrock; the app signs with the function role and holds no key."
+  type        = bool
+  default     = false
+}
+
 # --- Where things are --------------------------------------------------------
 
 variable "manifest_path" {

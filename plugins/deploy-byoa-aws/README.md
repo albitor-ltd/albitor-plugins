@@ -62,8 +62,18 @@ a composed root cannot `init` before it exists).
   changes. Inline less, or set `content_security_policy`.
 
 - **One source of truth.** The root decodes `albitor.yaml` at plan time; nothing is generated per
-  app. It renders `site`, `http`, `services.tables` and `services.auth`, and refuses a manifest
-  that needs more (`services.objects`, `schedules`, `config`), rather than deploying without it.
+  app. It renders `site`, `http`, `services.tables`, `services.auth` and `config`, and refuses a manifest
+  that needs more (`services.objects`, `schedules`), rather than deploying without it.
+- **Runtime config.** A non-secret `config` entry (`key`, `value`) becomes an environment variable of
+  the API function; a `secret: true` entry (no value) adds none, the function reads it from the
+  secret store under `ALBITOR_SECRETS_PARAMETER_PREFIX`. The plan is refused for a non-secret key
+  that Lambda, the adapter or the stack own (`AWS_*`, `PORT`, `AUTH_*`, the stack's own `ALBITOR_TABLE_*`, `ALBITOR_QUEUE_*`, `ALBITOR_LOCAL*` and `ALBITOR_SECRETS_PARAMETER_PREFIX`), that is not
+  upper-case letters, digits and `_`, or that is declared twice. An app that calls an AI model
+  declares `AI_MODEL` (or `AI_MODEL_<NEEDSLUG>` for several needs) here.
+- **Amazon Bedrock is opt-in.** `bedrock_enabled = true` in `terraform.tfvars` makes the `api` module
+  attach one policy to the function role: `bedrock:InvokeModel`, `InvokeModelWithResponseStream`,
+  `Converse` and `ConverseStream` on foundation models and this account's inference profiles, no
+  wildcard action. Default false.
 - **The manifest is not trusted.** It is agent-written. Every value that steers a resource passes a
   variable `validation` in its module (names, key types, paths, hosts) and is used only as an
   attribute value, never spliced into a policy, script or command.
@@ -216,5 +226,5 @@ deploy-target@1 conformance suite and the workflow lint over this plugin.
 
 ## Not in this plugin
 
-Previews, promotion between environments, schedules, object stores and runtime `config` are not
+Previews, promotion between environments, schedules and object stores are not
 rendered yet; the stack refuses the manifest blocks at plan time.

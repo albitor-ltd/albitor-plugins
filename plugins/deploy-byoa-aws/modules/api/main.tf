@@ -1,6 +1,9 @@
 data "aws_caller_identity" "current" {}
 
 locals {
+  # Names the platform, Lambda and the auth module own; a manifest `config` entry may not use them.
+  reserved_environment_prefixes = ["AWS_", "ALBITOR_TABLE_", "ALBITOR_QUEUE_", "ALBITOR_LOCAL", "ALBITOR_SECRETS_PARAMETER_PREFIX", "AUTH_"]
+
   # Where the app's secrets are read from, handed to the function so the code and the grant below
   # name the same path. Empty prefix: no env var and no grant.
   secrets_env = var.secrets_parameter_prefix == "" ? {} : {
@@ -16,7 +19,7 @@ locals {
 
   # The adapter's own settings come last, so nothing the manifest or the data module passes can
   # override them (the variable also refuses those names).
-  environment = merge(var.environment, local.secrets_env, {
+  environment = merge(var.config_environment, var.environment, local.secrets_env, {
     PORT                         = "8080"
     AWS_LWA_PORT                 = "8080"
     AWS_LWA_READINESS_CHECK_PATH = "/api/health"
@@ -140,6 +143,35 @@ resource "aws_iam_role_policy" "user_admin" {
   name   = "user_admin"
   role   = aws_iam_role.lambda.id
   policy = data.aws_iam_policy_document.user_admin[0].json
+}
+
+# bedrock_enabled: the app calls Amazon Bedrock itself, signing with this role. Exactly the four
+# invoke calls, on foundation models and this account's inference profiles; no wildcard action and
+# no model management.
+data "aws_iam_policy_document" "bedrock" {
+  count = var.bedrock_enabled ? 1 : 0
+
+  statement {
+    sid = "BedrockInvoke"
+    actions = [
+      "bedrock:InvokeModel",
+      "bedrock:InvokeModelWithResponseStream",
+      "bedrock:Converse",
+      "bedrock:ConverseStream",
+    ]
+    resources = [
+      "arn:aws:bedrock:*::foundation-model/*",
+      "arn:aws:bedrock:*:${data.aws_caller_identity.current.account_id}:inference-profile/*",
+    ]
+  }
+}
+
+resource "aws_iam_role_policy" "bedrock" {
+  count = var.bedrock_enabled ? 1 : 0
+
+  name   = "bedrock"
+  role   = aws_iam_role.lambda.id
+  policy = data.aws_iam_policy_document.bedrock[0].json
 }
 
 resource "aws_cloudwatch_log_group" "api" {

@@ -1,0 +1,15 @@
+version: albitor/v1
+build:
+  api:
+    command: cd api && go build -o dist/api .
+    output: api/dist
+http:
+  runtime: go
+  handler: api
+services:
+  tables:
+    - name: data
+      partition_key: {name: pk, type: string}
+config:
+  - key: AWS_REGION
+    value: x
