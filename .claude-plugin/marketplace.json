@@ -178,8 +178,8 @@
         "source": "git-subdir",
         "url": "albitor-ltd/albitor-plugins",
         "path": "plugins/api-go",
-        "ref": "api-go/v0.12.1",
-        "sha": "db41f9e50b10f2dd33c744b6c1c4c84b67af25be"
+        "ref": "api-go/v0.13.0",
+        "sha": "727a4303f1ea025eaf15f8a2a4d64ad3045d8a47"
       },
       "description": "The api-runtime plugin: a Go HTTP server skeleton with request logging and correlation ids, a middleware chain, routes and paging, a health route, an OpenAPI contract and the local test issuer, behind the api.middleware and api.routes slots.",
       "category": "development",
@@ -222,8 +222,8 @@
         "source": "git-subdir",
         "url": "albitor-ltd/albitor-plugins",
         "path": "plugins/deploy-byoa-aws",
-        "ref": "deploy-byoa-aws/v0.11.1",
-        "sha": "27045148edb8208151844d3670e020c87ac0f1d6"
+        "ref": "deploy-byoa-aws/v0.12.0",
+        "sha": "727a4303f1ea025eaf15f8a2a4d64ad3045d8a47"
       },
       "description": "The deploy-target plugin for a customer's own AWS account: Terraform rendered from albitor.yaml (CloudFront and S3 for the site, API Gateway and a Lambda for the API, DynamoDB tables, alarms, optional DNS) from versioned modules, the CI and deploy workflows, the stale state-lock guard, the preview's demo and verifier accounts, the owner's invite workflow and a managed destroy workflow with a destroy receipt.",
       "category": "development",
