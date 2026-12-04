@@ -9,7 +9,8 @@ metadata:
 
 A person can sign in and reach a protected route. How they get an account is
 `services.auth.sign_up`, which the plan supplies (the plugin does not set it) and which defaults to
-`invite_only`:
+`invite_only`. An internal tool stays invite-only unless the plan says people may register themselves;
+never switch an app to `open` to make a screen easier to reach:
 
 - **`invite_only`** (the default). Nobody registers themselves. A user administrator (a member of the
   dedicated `AUTH_USER_ADMIN_GROUP`, which holds the owner and whoever the owner promotes; the

@@ -314,6 +314,52 @@ web-app-architecture `screen-data` pattern.
   duration); do not log request bodies or tokens.
 - **Take the owner of a record from the verified identity**, never from the body or the query. With
   the data-dynamodb plugin, `store.Owned(s, r)` does it for you (optional; scoping by hand is valid).
+- **Delete and archive routes over shared data carry a role gate.** When people other than the
+  record's author can see a record (a shared entity, a list everyone reads, a team's data), a route
+  that destroys or hides it (`DELETE /things/{id}`, `POST /things/{id}/archive`, a bulk purge) must
+  check a role on the server: the owner of the record or a member of the admin group, through the
+  app's one authorisation check, `identity.FromContext` then `id.InGroup(<group>)`; answer 403 to a
+  signed-in person who is neither, 401 to nobody. Hiding the button in the UI is not a gate: the
+  route is callable by anyone who is signed in. Declare it in `openapi.yaml` only as far as the route
+  really is admin-only. A route only an admin may call (a bulk purge) gets `x-admin-only: true` (or
+  `x-required-groups` naming `admin`), and the two-owner test then needs a probe in
+  `ownedDataScopeAdminProbes` and expects 403 for everyone else. An owner-or-admin route must NOT
+  carry either: the helper would then treat it as admin-only and expect 403 for the owner too.
+  Declare it `x-owner-or-admin: true` instead: the helper ignores that key, the platform's static
+  check accepts it as the route's role gate, and its collection's row covers the route (a second
+  person gets 404 or 403). Write the 403 or 404 test for a signed-in person who is neither the owner
+  nor an admin yourself. Compare the verified owner with the record's owner, never a field of the
+  body. Every DELETE, and every `POST`, `PUT` or `PATCH` ending in `/archive` or `/delete`, over
+  shared data must declare one of `x-admin-only`, `x-required-groups` / `x-groups` or
+  `x-owner-or-admin`, or the platform's verify refuses the contract:
+
+  ```yaml
+  /api/things/{id}:
+    delete:
+      operationId: deleteThing
+      x-owner-or-admin: true # the handler answers 403 to anyone else
+  ```
+
+  ```go
+  func deleteWidget(w http.ResponseWriter, r *http.Request) {
+  	id, ok := identity.FromContext(r.Context())
+  	if !ok {
+  		apikit.WriteError(w, http.StatusUnauthorized, "sign in required")
+  		return
+  	}
+  	rec, found := load(r.PathValue("id")) // 404 when it is not there
+  	if !found {
+  		apikit.WriteError(w, http.StatusNotFound, "not found")
+  		return
+  	}
+  	// adminGroup is the group the app declares as its admin group (AUTH_ADMIN_GROUP), not a literal
+  	if rec.Owner != id.Sub && !id.InGroup(adminGroup) { // the role gate, on the server
+  		apikit.WriteError(w, http.StatusForbidden, "forbidden")
+  		return
+  	}
+  	// delete or archive
+  }
+  ```
 - **Fetch a request-supplied or user-supplied URL only through `internal/outbound`**, never a bare
   `http.Client` (see "Fetching a URL a person or a config supplied").
 - **Reach data only through the store interface** the data-store plugin provides, so the handler
