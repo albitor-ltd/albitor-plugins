@@ -11,7 +11,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 - `api-go` `0.13.1` (Refs albitor-ltd/albitor#5586 item 3; tag follows the merge). "Calling an external
   supplier from the API": fixture dates are relative to now, a record from sample data is marked on
   the app's wrapper and never stored as real, and specs do not assert sample-only values. The
-  supplier example gains `LoadFixture`, `Record.Sample` and `Persistable`.
+  supplier example gains a required `due` field, `FixtureAuthored`, `LoadFixture`, `Real`,
+  `Record.Sample`, `Persistable` and `ErrSample`.
 - `deploy-byoa-aws` `0.12.0`, `api-go` `0.13.0` (Refs albitor-ltd/albitor#5529 part C; tags follow
   the merge). deploy-byoa-aws no longer refuses `config`: a non-secret entry becomes an environment
   variable of the API function (`value` defaults to empty) and a `secret: true` entry adds none (it

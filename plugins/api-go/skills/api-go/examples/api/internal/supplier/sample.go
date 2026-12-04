@@ -2,11 +2,13 @@ package supplier
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"time"
 )
 
-// FixtureAuthored is the date the fixture's calendar dates were written against. The loader shifts
+// FixtureAuthored is the fixed anchor the shift is measured from; it is never shown to users.
+// It is the date the fixture's calendar dates were written against. The loader shifts
 // every date by the gap between this and now, so a sample record is never dated in a fixed year
 // that later passes or lies years ahead. Never write a fixed future year into a fixture.
 var FixtureAuthored = time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
@@ -38,7 +40,7 @@ func LoadFixture(body []byte, now time.Time) (Record, error) {
 }
 
 // ErrSample is returned when a sample record is offered for storage.
-var ErrSample = fmt.Errorf("a sample record is never stored as a real one")
+var ErrSample = errors.New("a sample record is never stored as a real one")
 
 // Persistable is the one gate before a record is written: sample data is refused. Call it in the
 // code that stores supplier records.

@@ -23,7 +23,10 @@ func TestFixtureDatesFollowNowAndAreMarkedSample(t *testing.T) {
 }
 
 func TestSampleRecordsAreNeverPersistable(t *testing.T) {
-	rec, _ := LoadFixture([]byte(documentedResponse), time.Now())
+	rec, err := LoadFixture([]byte(documentedResponse), time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
 	if err := rec.Persistable(); !errors.Is(err, ErrSample) {
 		t.Errorf("err = %v, want ErrSample", err)
 	}
