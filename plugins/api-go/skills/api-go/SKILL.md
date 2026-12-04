@@ -324,10 +324,21 @@ web-app-architecture `screen-data` pattern.
   really is admin-only. A route only an admin may call (a bulk purge) gets `x-admin-only: true` (or
   `x-required-groups` naming `admin`), and the two-owner test then needs a probe in
   `ownedDataScopeAdminProbes` and expects 403 for everyone else. An owner-or-admin route must NOT
-  carry either: the helper would then treat it as admin-only and expect 403 for the owner too. Leave
-  it undeclared; its collection's row covers it (a second person gets 404 or 403) and you write the
-  403 or 404 test for a signed-in person who is neither the owner nor an admin yourself. Compare the
-  verified owner with the record's owner, never a field of the body.
+  carry either: the helper would then treat it as admin-only and expect 403 for the owner too.
+  Declare it `x-owner-or-admin: true` instead: the helper ignores that key, the platform's static
+  check accepts it as the route's role gate, and its collection's row covers the route (a second
+  person gets 404 or 403). Write the 403 or 404 test for a signed-in person who is neither the owner
+  nor an admin yourself. Compare the verified owner with the record's owner, never a field of the
+  body. Every DELETE, and every `POST`, `PUT` or `PATCH` ending in `/archive` or `/delete`, over
+  shared data must declare one of `x-admin-only`, `x-required-groups` / `x-groups` or
+  `x-owner-or-admin`, or the platform's verify refuses the contract:
+
+  ```yaml
+  /api/things/{id}:
+    delete:
+      operationId: deleteThing
+      x-owner-or-admin: true # the handler answers 403 to anyone else
+  ```
 
   ```go
   func deleteWidget(w http.ResponseWriter, r *http.Request) {
