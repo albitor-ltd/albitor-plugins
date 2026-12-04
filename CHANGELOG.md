@@ -8,6 +8,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ### Added
 
+- `api-go` `0.14.0`, `auth-cognito` `0.13.2`, `auth-hosted` `0.7.3` (Refs albitor-ltd/albitor#5585
+  item 3; tags follow the merge). api-go: a delete or archive route over data other people can see
+  checks a role (owner or admin) on the server and answers 403 otherwise, declared in the contract so
+  the two-owner test drives it. auth-cognito and auth-hosted: an internal tool is invite-only unless
+  the plan says people may register.
 - `api-go` `0.13.1` (Refs albitor-ltd/albitor#5586 item 3; tag follows the merge). "Calling an external
   supplier from the API": fixture dates are relative to now, a record from sample data is marked on
   the app's wrapper and never stored as real, and specs do not assert sample-only values. The

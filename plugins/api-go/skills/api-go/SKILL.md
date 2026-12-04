@@ -314,6 +314,37 @@ web-app-architecture `screen-data` pattern.
   duration); do not log request bodies or tokens.
 - **Take the owner of a record from the verified identity**, never from the body or the query. With
   the data-dynamodb plugin, `store.Owned(s, r)` does it for you (optional; scoping by hand is valid).
+- **Delete and archive routes over shared data carry a role gate.** When people other than the
+  record's author can see a record (a shared entity, a list everyone reads, a team's data), a route
+  that destroys or hides it (`DELETE /things/{id}`, `POST /things/{id}/archive`, a bulk purge) must
+  check a role on the server: the owner of the record or a member of the admin group, through the
+  app's one authorisation check, `identity.FromContext` then `id.InGroup(<group>)`; answer 403 to a
+  signed-in person who is neither, 401 to nobody. Hiding the button in the UI is not a gate: the
+  route is callable by anyone who is signed in. Declare the gate in `openapi.yaml`
+  (`x-admin-only: true` for an admin-only route, `x-required-groups` for a named group) so the
+  two-owner test drives it. A route only the author may call is gated by author or admin: compare the
+  verified owner with the record's owner, never a field of the body. Test the 403 with a signed-in
+  person who holds neither the role nor the record.
+
+  ```go
+  func deleteWidget(w http.ResponseWriter, r *http.Request) {
+  	id, ok := identity.FromContext(r.Context())
+  	if !ok {
+  		apikit.WriteError(w, http.StatusUnauthorized, "sign in required")
+  		return
+  	}
+  	rec, found := load(r.PathValue("id")) // 404 when it is not there
+  	if !found {
+  		apikit.WriteError(w, http.StatusNotFound, "not found")
+  		return
+  	}
+  	if rec.Owner != id.Sub && !id.InGroup("admin") { // the role gate, on the server
+  		apikit.WriteError(w, http.StatusForbidden, "forbidden")
+  		return
+  	}
+  	// delete or archive
+  }
+  ```
 - **Fetch a request-supplied or user-supplied URL only through `internal/outbound`**, never a bare
   `http.Client` (see "Fetching a URL a person or a config supplied").
 - **Reach data only through the store interface** the data-store plugin provides, so the handler

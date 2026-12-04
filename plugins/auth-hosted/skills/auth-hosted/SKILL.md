@@ -83,6 +83,7 @@ client may send `Authorization: Bearer <token>` instead.
   not add a sign-in form, a sign-up screen or a reset screen, because Cognito's pages do those.
   Sign-up mode (`open` by default, `invite_only` optional) is the plan's access pick, not this plugin's: do not add the `auth-cognito`
   invite-only People screen, change-password route or `AUTH_SIGN_UP` handling here.
+  For an internal tool the plan defaults to `invite_only` unless the person chose open sign-up.
 - **Who may sign in.** `SIGNUP_DOMAINS` (comma-separated `example.org` or `*.example.org`) limits sign-in
   by email domain. A refused person lands on `/not-allowed`; reword that page and say who to contact. The rule and `email_verified` are applied to every ID token the API takes (callback, refresh, every request), so a token from a hand-run flow gets nowhere; the gate accepts ID tokens only.
   The platform's seeded demo and verifier accounts (`@albitor-demo.invalid`,
