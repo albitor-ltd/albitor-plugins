@@ -478,6 +478,19 @@ Worked example in `examples/api/internal/supplier/` (copy to the same path; stan
   The example decodes its fixture with `DisallowUnknownFields` against the documented struct, and
   treats a missing documented field as an error rather than a zero value, so a gap shows on the
   first call and not in the deployed walk.
+- **Fixture dates are relative to now.** A local or sample fixture expresses its dates relative to
+  now: the fixture loader shifts them (as `LoadFixture` does), or the test builds them from `now`.
+  Never a fixed calendar year (a builder once wrote future dates that its tests passed in 2029). A
+  test never asserts a fixed date that comes from a fixture: compute the expected value from the
+  same `now`.
+- **Sample records are marked and never stored as real.** A record that came from sample or
+  fixture supplier data is marked as sample, on the app's own record or wrapper (`Record.Sample`),
+  never as a field invented on the supplier's response. Every write path checks the marker
+  (`Persistable`) and refuses a sample record, so sample data cannot reach the store as a real
+  record.
+- **Specs and tests do not assert sample-only values.** A spec or test must not assert a value that
+  only the sample data holds (a reference, a name, a date, a count). Assert behaviour and the
+  documented shape, so the same check passes against the live supplier.
 
 ## Calling an LLM supplier from the API
 

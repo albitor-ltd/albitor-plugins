@@ -25,6 +25,7 @@ const EnvBaseURL = "SUPPLIER_BASE_URL"
 type Lookup struct {
 	Reference string `json:"reference"`
 	Status    string `json:"status"`
+	Due       string `json:"due"` // a calendar date, 2006-01-02
 }
 
 // Client calls the supplier. Build it with New.
@@ -69,13 +70,13 @@ func (c *Client) Get(ctx context.Context, reference string) (Lookup, error) {
 	if err := json.NewDecoder(resp.Body).Decode(&raw); err != nil {
 		return Lookup{}, fmt.Errorf("supplier response: %w", err)
 	}
-	for _, field := range []string{"reference", "status"} {
+	for _, field := range []string{"reference", "status", "due"} {
 		if _, ok := raw[field]; !ok {
 			return Lookup{}, fmt.Errorf("supplier response lacks %q", field)
 		}
 	}
 	var l Lookup
-	for field, dst := range map[string]*string{"reference": &l.Reference, "status": &l.Status} {
+	for field, dst := range map[string]*string{"reference": &l.Reference, "status": &l.Status, "due": &l.Due} {
 		if err := json.Unmarshal(raw[field], dst); err != nil {
 			return Lookup{}, fmt.Errorf("supplier response field %q: %w", field, err)
 		}

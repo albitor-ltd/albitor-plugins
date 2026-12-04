@@ -15,7 +15,7 @@ import (
 // from its documentation: exactly the documented fields and no others. Do not add a field to
 // make a test or a screen pass. If the app needs a value the supplier does not return, that is
 // a gap in the plan to report, and the fixture stays as documented.
-const documentedResponse = `{"reference":"R-100","status":"active"}`
+const documentedResponse = `{"reference":"R-100","status":"active","due":"2026-01-15"}`
 
 func envOf(m map[string]string) func(string) string { return func(k string) string { return m[k] } }
 
@@ -62,13 +62,13 @@ func TestGetReadsTheDocumentedResponse(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got != (Lookup{Reference: "R-100", Status: "active"}) {
+	if got != (Lookup{Reference: "R-100", Status: "active", Due: "2026-01-15"}) {
 		t.Errorf("got %+v", got)
 	}
 }
 
 func TestAMissingDocumentedFieldIsAnErrorNotAZeroValue(t *testing.T) {
-	_, err := serve(t, http.StatusOK, `{"reference":"R-100"}`).Get(context.Background(), "R-100")
+	_, err := serve(t, http.StatusOK, `{"reference":"R-100","due":"2026-01-15"}`).Get(context.Background(), "R-100")
 	if err == nil || !strings.Contains(err.Error(), `"status"`) {
 		t.Errorf("err = %v, want the missing field named", err)
 	}
