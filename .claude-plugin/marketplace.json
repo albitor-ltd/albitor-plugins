@@ -155,8 +155,8 @@
         "source": "git-subdir",
         "url": "albitor-ltd/albitor-plugins",
         "path": "plugins/web-svelte",
-        "ref": "web-svelte/v0.11.0",
-        "sha": "e21bb32807dc5666092cc9530fd0bbc5adee5bb1"
+        "ref": "web-svelte/v0.12.0",
+        "sha": "ddbb23854c5288c9141d000f2b8f63804a8dcb20"
       },
       "description": "The web-framework plugin for SvelteKit: a static SPA build, file routing, the shell that hosts providers, the route guard and the nav, error, 404 and offline pages, a small API client, the online data layer (TanStack Query) as the entry point, with the offline-first outbox and sync as a worked example in the data-offline skill, and the web side of the local run contract.",
       "category": "development",
@@ -200,8 +200,8 @@
         "source": "git-subdir",
         "url": "albitor-ltd/albitor-plugins",
         "path": "plugins/test-playwright",
-        "ref": "test-playwright/v0.7.6",
-        "sha": "27045148edb8208151844d3670e020c87ac0f1d6"
+        "ref": "test-playwright/v0.9.0",
+        "sha": "ad7231bb8db73b7c33db3201f7fb2585495ff6c0"
       },
       "description": "The test-harness plugin: a Playwright journey harness with a watched browser context, one sign-in for the suite and local test identities, fixtures that clean up after themselves, an axe WCAG 2.2 A/AA audit, and a read-only CI workflow.",
       "category": "development",
@@ -222,8 +222,8 @@
         "source": "git-subdir",
         "url": "albitor-ltd/albitor-plugins",
         "path": "plugins/deploy-byoa-aws",
-        "ref": "deploy-byoa-aws/v0.12.0",
-        "sha": "727a4303f1ea025eaf15f8a2a4d64ad3045d8a47"
+        "ref": "deploy-byoa-aws/v0.13.0",
+        "sha": "ddbb23854c5288c9141d000f2b8f63804a8dcb20"
       },
       "description": "The deploy-target plugin for a customer's own AWS account: Terraform rendered from albitor.yaml (CloudFront and S3 for the site, API Gateway and a Lambda for the API, DynamoDB tables, alarms, optional DNS) from versioned modules, the CI and deploy workflows, the stale state-lock guard, the preview's demo and verifier accounts, the owner's invite workflow and a managed destroy workflow with a destroy receipt.",
       "category": "development",
@@ -244,8 +244,8 @@
         "source": "git-subdir",
         "url": "albitor-ltd/albitor-plugins",
         "path": "plugins/deploy-hosted",
-        "ref": "deploy-hosted/v0.9.3",
-        "sha": "1933188267da7c834b58a2ac5b6a5547a6614e4f"
+        "ref": "deploy-hosted/v0.10.0",
+        "sha": "ddbb23854c5288c9141d000f2b8f63804a8dcb20"
       },
       "description": "The deploy-target plugin for the hosted lane: no infrastructure in the repository, the platform compiles albitor.yaml and deploys it. Ships the managed CI workflow that checks the manifest and builds and tests the API and the web app.",
       "category": "development",
@@ -284,8 +284,8 @@
         "source": "git-subdir",
         "url": "albitor-ltd/albitor-plugins",
         "path": "plugins/kit-shadcn",
-        "ref": "kit-shadcn/v0.18.0",
-        "sha": "e21bb32807dc5666092cc9530fd0bbc5adee5bb1"
+        "ref": "kit-shadcn/v0.19.0",
+        "sha": "ddbb23854c5288c9141d000f2b8f63804a8dcb20"
       },
       "description": "The component-kit plugin for Svelte: the styled shell pieces (app shell, nav, forms, tables, dialogs, toasts, empty states) in the shadcn style on Bits UI, themed by one set of colour tokens that pass WCAG 2.2 AA contrast in light and dark.",
       "category": "development",
@@ -371,8 +371,8 @@
         "source": "git-subdir",
         "url": "albitor-ltd/albitor-plugins",
         "path": "plugins/kit-carbon",
-        "ref": "kit-carbon/v0.12.0",
-        "sha": "e21bb32807dc5666092cc9530fd0bbc5adee5bb1"
+        "ref": "kit-carbon/v0.14.0",
+        "sha": "ddbb23854c5288c9141d000f2b8f63804a8dcb20"
       },
       "description": "The component-kit plugin for Svelte in the IBM Carbon style: the styled shell pieces (UI shell with side nav, forms, tables, dialogs, toasts, empty states) on carbon-components-svelte, in Carbon's white and Gray 100 themes, which pass WCAG 2.2 AA contrast. Carbon is not themeable by a visual-language plugin.",
       "category": "development",
@@ -391,8 +391,8 @@
         "source": "git-subdir",
         "url": "albitor-ltd/albitor-plugins",
         "path": "plugins/kit-gds",
-        "ref": "kit-gds/v0.13.0",
-        "sha": "e21bb32807dc5666092cc9530fd0bbc5adee5bb1"
+        "ref": "kit-gds/v0.14.0",
+        "sha": "ddbb23854c5288c9141d000f2b8f63804a8dcb20"
       },
       "description": "The component-kit plugin for Svelte in GOV.UK Design System style: the shell pieces (app shell with a text-only header and service navigation, button, form field, error summary, table, dialog) in GOV.UK Frontend v6 markup and classes, plus the GOV.UK design-system and accessibility skills (WCAG 2.2 AA, the public sector regulations, audit and statement material). No Crown and no GOV.UK logotype. Not themeable by a visual-language plugin.",
       "category": "development",
