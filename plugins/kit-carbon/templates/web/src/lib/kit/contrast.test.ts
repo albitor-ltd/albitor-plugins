@@ -21,28 +21,20 @@ const css = readFileSync(
 );
 
 /**
- * The --cds-* custom properties of the first block that opens with `selector{` and sets a theme
- * (carbon-components-svelte 0.113 writes the dark themes as `:root[theme=g100]{...color-scheme:dark;
- * --cds-...}`, so the block need not start with a --cds- property).
+ * The --cds-* custom properties of the first rule whose selector list includes `selector` and that
+ * sets a theme. carbon-components-svelte 0.114 (Carbon v11) lists the light theme with the classes
+ * of every theme (`:root,.bx--white,...{...}`) and the dark ones as `:root[theme=g100],.bx--g100,
+ * ...{...color-scheme:dark;--cds-...}`, so the rule is found by its selector list, not by a
+ * `selector{` prefix, and need not start with a --cds- property.
  */
 function theme(selector: string): Record<string, string> {
-	let open = -1;
-	let close = -1;
-	for (let at = css.indexOf(`${selector}{`); at >= 0; at = css.indexOf(`${selector}{`, at + 1)) {
-		const o = css.indexOf('{', at);
-		const c = css.indexOf('}', o);
-		if (css.slice(o, c).includes('--cds-layer:')) {
-			open = o;
-			close = c;
-			break;
-		}
+	for (const m of css.matchAll(/(?:^|[{}])([^{}]*)\{([^{}]*--cds-layer:[^{}]*)\}/g)) {
+		if (!m[1].split(',').includes(selector)) continue;
+		const out: Record<string, string> = {};
+		for (const d of m[2].matchAll(/(--cds-[a-z0-9-]+):([^;]+)/g)) out[d[1]] = d[2].trim();
+		return out;
 	}
-	if (open < 0) throw new Error(`all.css has no ${selector} theme block`);
-	const out: Record<string, string> = {};
-	for (const m of css.slice(open + 1, close).matchAll(/(--cds-[a-z0-9-]+):([^;]+)/g)) {
-		out[m[1]] = m[2].trim();
-	}
-	return out;
+	throw new Error(`all.css has no ${selector} theme block`);
 }
 
 const light = theme(':root');
@@ -50,21 +42,42 @@ const light = theme(':root');
 // the same in every theme), so the dark set is the light one overlaid with the g100 block.
 const dark = { ...light, ...theme(':root[theme=g100]') };
 
-// Carbon's Gray 100 theme paints a low-contrast toast with the layer colour, not a notification
-// token (only the light theme defines those). Read the rule from the g100 stylesheet and check it
-// says that, then audit the toast text against the layer.
-const g100 = readFileSync(
-	new URL('../../../node_modules/carbon-components-svelte/css/g100.css', import.meta.url),
-	'utf8'
-);
+// The toast background of each tone is read from the class the Toaster itself emits, so the audit
+// cannot drift from what the app renders. Since 0.114 the bare `--{tone}` class is the dark
+// high-contrast toast and the light ones are `--low-contrast-{tone}`; a class the stylesheet has
+// no background for fails here. Carbon's Gray 100 theme paints a low-contrast toast with the layer
+// colour (`background:var(--cds-layer,<g100 layer>)`), which the audit checks and then audits the
+// toast text against the layer. The light theme's backgrounds are literal colours.
+const toaster = readFileSync(new URL('./Toaster.svelte', import.meta.url), 'utf8');
+const toneClasses = /class="([^"]*\{t\.tone\}[^"]*)"/.exec(toaster)?.[1];
+if (!toneClasses) throw new Error('Toaster.svelte has no class attribute with {t.tone}');
+const cssDir = '../../../node_modules/carbon-components-svelte/css/';
+const white = readFileSync(new URL(`${cssDir}white.css`, import.meta.url), 'utf8');
+const g100 = readFileSync(new URL(`${cssDir}g100.css`, import.meta.url), 'utf8');
+
+/** The background value of the rule that styles `cls` on its own, or undefined. */
+function backgroundOf(sheet: string, cls: string): string | undefined {
+	const re = new RegExp(`(?:^|[{},])\\.${cls}(?:,[^{}]*)?\\{([^{}]*)\\}`, 'g');
+	for (const m of sheet.matchAll(re)) {
+		const bg = /(?:^|;)background:([^;]+)/.exec(m[1]);
+		if (bg) return bg[1].trim();
+	}
+	return undefined;
+}
+
 for (const tone of ['info', 'success', 'error']) {
-	const m = new RegExp(
-		`\\.bx--toast-notification--low-contrast\\.bx--toast-notification--${tone}(?:,[^{]*)?\\{background:(#[0-9a-f]{3,6});`
-	).exec(g100);
-	if (!m) throw new Error(`g100.css has no low-contrast ${tone} toast rule`);
+	const classes = toneClasses.replace('{t.tone}', tone).split(/\s+/);
+	const lightBg = classes.map((c) => backgroundOf(white, c)).find(Boolean);
+	const darkBg = classes.map((c) => backgroundOf(g100, c)).find(Boolean);
+	if (!lightBg || !/^#[0-9a-f]{3,6}$/i.test(lightBg)) {
+		throw new Error(`the Toaster's ${tone} classes (${classes.join(' ')}) have no light background in white.css`);
+	}
+	const m = darkBg && /^var\(--cds-layer,(#[0-9a-f]{3,6})\)$/i.exec(darkBg);
+	if (!m) throw new Error(`the Toaster's ${tone} classes have no layer background in g100.css`);
 	if (full(m[1]) !== full(dark['--cds-layer'])) {
 		throw new Error(`g100 ${tone} toast is ${m[1]}, no longer the layer colour`);
 	}
+	light[`--cds-notification-background-${tone}`] = lightBg;
 	dark[`--cds-notification-background-${tone}`] = dark['--cds-layer'];
 }
 

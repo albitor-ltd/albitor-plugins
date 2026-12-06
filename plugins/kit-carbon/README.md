@@ -79,7 +79,7 @@ and resolves `mount` to the client build.
   `scripts/compose-check.sh` installs the declared set before it builds; an app composed by the
   platform needs them added until the composer does it.
 - **IBM telemetry runs at install.** `carbon-components-svelte` depends on `@ibm/telemetry-js`
-  (`^1.10.2` in 0.113.2, a range, so it floats) and runs it as a `postinstall` (`ibmtelemetry`), which sends
+  (`^1.10.2` in 0.114.5, a range, so it floats) and runs it as a `postinstall` (`ibmtelemetry`), which sends
   anonymous usage data to IBM. Install-time code that floats is younger than this repository's
   14-day pin rule would allow (the range can float to a release younger than 14 days). The manifest therefore also pins
   `@ibm/telemetry-js@1.12.0` (2026-10-08) as a direct dependency, which stops the range floating to a release younger than 14 days and is the only pin mechanism a plugin

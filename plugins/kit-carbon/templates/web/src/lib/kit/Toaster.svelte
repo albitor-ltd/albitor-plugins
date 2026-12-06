@@ -3,7 +3,9 @@
      toast has a dismiss button. Both live regions are always in the page, because a region
      inserted together with its message is often not announced. The toasts use Carbon's toast
      classes and icon and close button, not its ToastNotification: that one sets its own alert role
-     and puts the message in a heading, which would announce twice and break the heading order. -->
+     and puts the message in a heading, which would announce twice and break the heading order.
+     The tone class is the low-contrast one (`--low-contrast-{tone}`): since 0.114 the bare
+     `--{tone}` class is the dark high-contrast toast. contrast.test.ts reads this class. -->
 <script lang="ts">
 	import { NotificationButton, NotificationIcon } from 'carbon-components-svelte';
 	import { toast, type Toast } from './toast.svelte';
@@ -13,7 +15,7 @@
 </script>
 
 {#snippet item(t: Toast)}
-	<div class="bx--toast-notification bx--toast-notification--low-contrast bx--toast-notification--{t.tone}">
+	<div class="bx--toast-notification bx--toast-notification--low-contrast bx--toast-notification--low-contrast-{t.tone}">
 		<NotificationIcon notificationType="toast" kind={t.tone} />
 		<div class="bx--toast-notification__details">
 			<p class="bx--toast-notification__title">{t.message}</p>
