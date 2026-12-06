@@ -586,3 +586,13 @@ func (a *hostedAuth) deleteUser(ctx context.Context, accessToken string) *cognit
 func writeAuthError(w http.ResponseWriter, status int, code, msg string) {
 	apikit.WriteJSON(w, status, map[string]string{"error": msg, "code": code})
 }
+
+// hasScope reports whether a space-separated scope claim holds scope.
+func (c jwtClaims) hasScope(scope string) bool {
+	for _, s := range strings.Fields(c.Scope) {
+		if s == scope {
+			return true
+		}
+	}
+	return false
+}

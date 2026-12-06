@@ -31,6 +31,7 @@ scripts/check-release-paths.sh    every file under `plugins/*/templates/` is a p
 scripts/subset-previews.sh        cuts the Look-step Latin preview subsets of the typeface plugins' fonts into an albitor checkout's `web/static/fonts/looks/` (ADR-0107 section 3; pinned fontTools in `font-previews.pin`; `just font-previews <albitor checkout>`)
 scripts/check-font-previews.sh    the drift test: those checked-in previews reproduce byte for byte from the plugins, hashes and versions match, no preview keeps a Reserved Font Name (`just font-previews-check <albitor checkout>`; not in `just ci`, like compose-check)
 scripts/test-font-previews.sh     proves that test fails on a tampered plugin file, a missing or stale preview and a kept RFN (`just font-previews-test`)
+scripts/check-seeded-lint.sh      every composed starter tree passes the build floor's own lint gate (the runner's `lint.sh`), `go vet` and `npm run check`, so a seeded template cannot stall a fresh trunk (`just seeded-lint <albitor checkout>`; also run by `just compose`)
 scripts/compose-check.sh          real parser and composer over schema-2 plugins, then the web build and, with --journeys, the Playwright journeys
 tests/compose/                    the Go test that script runs, with stub plugins
 ```
@@ -91,6 +92,10 @@ Each plugin is released independently with a tag `<name>/vX.Y.Z`, where `X.Y.Z` 
    mode) over every composed skeleton, so a plugin whose seeded files fail the floor cannot be
    released. The scan takes no filename exemptions: fix the seeded file (for example, seed
    placeholders the scan accepts, or ship the file as an example the build writes).
+   It also runs `scripts/check-seeded-lint.sh` (`just seeded-lint <albitor checkout>` alone): the
+   albitor runner's own `lint.sh` (golangci-lint per Go module, `npm run lint` per package), then
+   `go vet` and `npm run check`, over every composed tree. A seeded function only an example calls
+   is `unused` on a fresh trunk: define it in the example.
 3. Tag the merge commit: `git tag auth/v0.7.0 && git push origin auth/v0.7.0`.
 4. In a follow-up PR, regenerate the catalogue (`scripts/build-catalogue.sh`, after `git fetch --tags`) so it
    pins the new tag and its commit. Generation never pins a tag that does not exist, so it fails
