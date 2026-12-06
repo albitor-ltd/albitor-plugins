@@ -40,6 +40,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   14 days old), carbon-components-svelte and carbon-icons-svelte (Carbon v11 migration), Playwright and
   @axe-core/playwright (equal `runner-image.json`), @ibm/telemetry-js (deliberate pin).
 
+
+- `test-playwright` `0.9.0` (Refs albitor-ltd/albitor#5642 item 3; tag follows the merge).
+  Playwright 1.64.0 to 1.65.1 (`@playwright/test`, `playwright-core`), matching the Albitor runner
+  image (`runner-image.json`); `@axe-core/playwright` stays 4.14.0. Lockfile regenerated with npm.
 - `scripts/check-seeded-lint.sh` (`just seeded-lint <albitor checkout>`; also run by `just compose`)
   lints every composed starter tree with the build floor's own `lint.sh`, plus `go vet` and
   `npm run check` (Refs albitor-ltd/albitor#5614).
