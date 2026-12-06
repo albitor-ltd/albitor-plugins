@@ -8,6 +8,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ### Added
 
+- `web-svelte` `0.11.0`, `kit-carbon` `0.12.0`, `kit-gds` `0.13.0`, `kit-shadcn` `0.18.0` (Refs
+  albitor-ltd/albitor#5614 item 3; tags follow the merge). Template dependency refresh, same-major,
+  newest release at least 14 days old on 2026-12-06. web-svelte: svelte 5.57.3 to 5.59.1,
+  @sveltejs/kit 3.2.0 to 3.4.0, vitest 5.1.0 to 5.1.1, @tanstack/svelte-query 6.4.1 to 6.4.5,
+  lockfile regenerated, `npm audit` clean. kit-carbon: carbon-components-svelte 0.113.1 to 0.113.2,
+  axe-core 4.14.0 to 4.14.1. kit-gds: axe-core 4.14.1. kit-shadcn: bits-ui 2.19.5 to 2.22.0,
+  @lucide/svelte 1.73.0 to 1.77.0, axe-core 4.14.1; the Dialog test waits for bits-ui 2.22 to unmount on close. Held: carbon-components-svelte 0.114 (Carbon v11
+  migration), Playwright 1.64.0 (`runner-image.json`), @ibm/telemetry-js 1.12.0, TypeScript 6.x
+  (7 is a major), jsdom 30.x (31 is a major), @types/node 24.x, Terraform 1.17.2 and AWS provider
+  6.73.0 (newer releases are under 14 days old), Node 24.22.3 (24.23.0 is under 14 days old).
+
 - `api-go` `0.14.0`, `auth-cognito` `0.13.2`, `auth-hosted` `0.7.3` (Refs albitor-ltd/albitor#5585
   item 3; tags follow the merge). api-go: a delete or archive route over data other people can see
   checks a role (owner or admin) on the server and answers 403 otherwise, declared in the contract so
