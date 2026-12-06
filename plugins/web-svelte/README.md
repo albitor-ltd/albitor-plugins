@@ -32,7 +32,7 @@ to the same paths in the app, then points `data-layer/index.ts` at `./offline`. 
 import the example, so an online app carries none of it.
 
 - **Online** (`src/lib/data/`, seeded): TanStack Query for Svelte
-  (`@tanstack/svelte-query` 6.4.5) with one query client per page load; a shared retry policy
+  (`@tanstack/svelte-query` 6.4.6) with one query client per page load; a shared retry policy
   (server errors, timeouts and an unreachable API retry twice with backoff; client
   errors never; the API client itself retries throttled reads (429, 503) with jitter and
   `Retry-After` and holds at most four requests in flight per tab, and a failure it retried is not

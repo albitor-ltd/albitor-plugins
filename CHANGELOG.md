@@ -24,6 +24,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ### Added
 
+- `web-svelte` `0.12.0`, `kit-carbon` `0.14.0`, `kit-gds` `0.14.0`, `kit-shadcn` `0.19.0`,
+  `deploy-byoa-aws` `0.13.0`, `deploy-hosted` `0.10.0`, `test-playwright` `0.8.0` (Refs
+  albitor-ltd/albitor#5642 item 2; tags follow the merge). Template dependencies to the newest
+  release at least 14 days old on 2026-12-06, majors included. web-svelte: @types/node 24.19.2 to
+  26.6.6, @tanstack/svelte-query 6.4.5 to 6.4.6, lockfile
+  regenerated, `npm audit` clean. kit-carbon, kit-gds, kit-shadcn: jsdom 30.1.3 to 31.0.1. Node
+  24.22.3 to 26.13.1 and `actions/setup-go` v7.0.0 to v7.1.0 in the template workflows of
+  deploy-byoa-aws, deploy-hosted and test-playwright. Already at the newest eligible release:
+  svelte, @sveltejs/kit, adapter-static, vite-plugin-svelte, vite, svelte-check, vitest,
+  fake-indexeddb, bits-ui, @lucide/svelte, axe-core, govuk-frontend, sass, @internationalized/date,
+  Terraform 1.17.2, AWS provider 6.73.0, archive provider 2.8.1, Go 1.27. Held:
+  TypeScript 6.0.3 (7.0.2 is outside the peer range of the eligible @sveltejs/kit 3.4.0, `^6`, and
+  svelte-check 4.7.8, `^5 || ^6`; `npm install` fails ERESOLVE; kit 3.5.0 allows 7.1 but is under
+  14 days old), carbon-components-svelte and carbon-icons-svelte (Carbon v11 migration), Playwright and
+  @axe-core/playwright (equal `runner-image.json`), @ibm/telemetry-js (deliberate pin).
+
 - `scripts/check-seeded-lint.sh` (`just seeded-lint <albitor checkout>`; also run by `just compose`)
   lints every composed starter tree with the build floor's own `lint.sh`, plus `go vet` and
   `npm run check` (Refs albitor-ltd/albitor#5614).
