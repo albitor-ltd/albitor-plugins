@@ -32,7 +32,7 @@ to the same paths in the app, then points `data-layer/index.ts` at `./offline`. 
 import the example, so an online app carries none of it.
 
 - **Online** (`src/lib/data/`, seeded): TanStack Query for Svelte
-  (`@tanstack/svelte-query` 6.4.1) with one query client per page load; a shared retry policy
+  (`@tanstack/svelte-query` 6.4.5) with one query client per page load; a shared retry policy
   (server errors, timeouts and an unreachable API retry twice with backoff; client
   errors never; the API client itself retries throttled reads (429, 503) with jitter and
   `Retry-After` and holds at most four requests in flight per tab, and a failure it retried is not
@@ -79,7 +79,7 @@ cursor back; a server that hangs for ever pauses the queue without counting atte
 ## Dependency pins
 
 `contributes.dependencies.npm` and the seeded `web/package.json` are exact pins, at least 14 days
-old. `@sveltejs/kit` 3.2.0 (2026-11-10) and `@sveltejs/adapter-static` 4.0.1 (2026-10-29) clear
+old. `@sveltejs/kit` 3.4.0 (2026-11-18) and `@sveltejs/adapter-static` 4.0.1 (2026-10-29) clear
 their published advisories (kit 3.1.1 was the first that did). Transitives in the seeded lockfile
 are not subject to the rule (current practice). `npm audit` reports nothing on the seeded lockfile
 (2026-11-29: the `picomatch` advisory it carried through vite, vitest and svelte-check is fixed).

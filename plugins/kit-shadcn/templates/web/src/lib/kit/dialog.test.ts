@@ -58,9 +58,8 @@ describe('Dialog', () => {
 		document.activeElement!.dispatchEvent(
 			new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })
 		);
-		await tick();
-		await tick();
-		expect(dialog()).toBeNull();
+		// Bits UI unmounts the content once its exit presence settles, a frame or more later.
+		await vi.waitFor(() => expect(dialog()).toBeNull());
 		// Focus goes back to the control that opened it.
 		await vi.waitFor(() => expect(document.activeElement).toBe(opener));
 	});
@@ -89,9 +88,8 @@ describe('Dialog', () => {
 			(b) => b.textContent?.trim() === 'Close'
 		)!;
 		close.click();
-		await tick();
-		await tick();
-		expect(dialog()).toBeNull();
+		// Bits UI unmounts the content once its exit presence settles, a frame or more later.
+		await vi.waitFor(() => expect(dialog()).toBeNull());
 	});
 
 	it('has no axe violations while open', async () => {
