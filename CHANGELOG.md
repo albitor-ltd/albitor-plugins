@@ -16,7 +16,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   components and themes (white, g100) are unchanged. `contrast.test.ts` now finds each theme by
   its selector list (0.114 writes the light theme as `:root,.bx--white,...{}` and the dark ones
   as `:root[theme=g100],.bx--g100,...{}`) and reads the low-contrast toast rule's new
-  `background:var(--cds-layer,...)` form. The axe and WCAG 2.2 AA contrast audits pass.
+  `background:var(--cds-layer,...)` form. The Toaster's tone class is now
+  `bx--toast-notification--low-contrast-{tone}`: in 0.114 the bare `--{tone}` class is the dark
+  high-contrast toast, which put dark text on #393939 in the light theme. The contrast audit now
+  reads each tone's background from the class the Toaster emits, so the two cannot drift. The
+  axe and WCAG 2.2 AA contrast audits pass.
 
 ### Added
 
