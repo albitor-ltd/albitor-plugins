@@ -122,8 +122,10 @@ describe('base typography', () => {
 		const style = (sel: string) => dom.window.getComputedStyle(doc.querySelector(sel)!);
 		expect(style('h1').fontWeight).toBe('700');
 		expect(style('h1').fontFamily).toMatch(/arial/i);
-		expect(style('h1').marginBottom).toBe('20px');
-		expect(style('p').marginBottom).toBe('15px');
+		// jsdom 31 evaluates media queries at its 1024px default window, so the tablet-and-up
+		// margins apply (20px and 15px below the breakpoint).
+		expect(style('h1').marginBottom).toBe('30px');
+		expect(style('p').marginBottom).toBe('20px');
 		expect(style('body').fontFamily).toMatch(/arial/i);
 		// jsdom does not resolve var(), so the colour is read from the rule itself.
 		expect(css).toMatch(/:where\(a:link, a:visited\)\s*\{[^}]*color:\s*var\(--govuk-link-colour, #1a65a6\)/);

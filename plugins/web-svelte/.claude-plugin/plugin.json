@@ -2,7 +2,7 @@
   "schema": 2,
   "name": "web-svelte",
   "displayName": "Web shell (SvelteKit)",
-  "version": "0.11.0",
+  "version": "0.12.0",
   "description": "The web-framework plugin for SvelteKit: a static SPA build, file routing, the shell that hosts providers, the route guard and the nav, error, 404 and offline pages, a small API client, the online data layer (TanStack Query) as the entry point, with the offline-first outbox and sync as a worked example in the data-offline skill, and the web side of the local run contract.",
   "author": {
     "name": "Albitor Ltd",
@@ -24,8 +24,8 @@
         "typescript@6.0.3",
         "svelte-check@4.7.8",
         "vitest@5.1.1",
-        "@types/node@24.19.2",
-        "@tanstack/svelte-query@6.4.5",
+        "@types/node@26.6.6",
+        "@tanstack/svelte-query@6.4.6",
         "fake-indexeddb@6.2.8"
       ]
     },
