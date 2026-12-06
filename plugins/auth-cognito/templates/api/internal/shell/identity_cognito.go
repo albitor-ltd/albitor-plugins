@@ -182,18 +182,6 @@ type cognitoAuth struct {
 	region         string
 }
 
-// inviteOnly reports whether the pool is invite-only: self sign-up is off, accounts are created
-// by an administrator, and the People endpoints are live.
-func (a *cognitoAuth) inviteOnly() bool { return !a.local && a.signUp == signUpInviteOnly }
-
-// signUpMode is what GET /api/auth/config reports.
-func (a *cognitoAuth) signUpMode() string {
-	if a.inviteOnly() {
-		return signUpInviteOnly
-	}
-	return signUpOpen
-}
-
 // domainEntry is one SIGNUP_DOMAINS-style entry: `example.org` or `*.example.org`.
 var domainEntry = regexp.MustCompile(`^(\*\.)?([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+([a-z]{2,63}|xn--[a-z0-9-]{1,59})$`)
 

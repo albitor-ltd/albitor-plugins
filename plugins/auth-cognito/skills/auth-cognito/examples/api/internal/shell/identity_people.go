@@ -648,3 +648,15 @@ func randomChar(set string) (byte, error) {
 	}
 	return set[n.Int64()], nil
 }
+
+// inviteOnly reports whether the pool is invite-only: self sign-up is off, accounts are created
+// by an administrator, and the People endpoints are live.
+func (a *cognitoAuth) inviteOnly() bool { return !a.local && a.signUp == signUpInviteOnly }
+
+// signUpMode is what GET /api/auth/config reports.
+func (a *cognitoAuth) signUpMode() string {
+	if a.inviteOnly() {
+		return signUpInviteOnly
+	}
+	return signUpOpen
+}

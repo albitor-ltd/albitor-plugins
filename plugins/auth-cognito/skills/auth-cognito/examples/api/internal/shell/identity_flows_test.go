@@ -482,3 +482,14 @@ func TestLocalRunFormSignOutRedirects(t *testing.T) {
 		t.Fatalf("cross-site local form sign-out = %d, want 403", resp.StatusCode)
 	}
 }
+
+func (f *fakeCognito) called(op string) bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for _, c := range f.calls {
+		if c == op {
+			return true
+		}
+	}
+	return false
+}

@@ -66,6 +66,12 @@ object-s3:
 compose albitor:
     scripts/compose-check.sh --build {{albitor}}
 
+# Not part of `ci`: lint every composed starter tree with the build floor's own lint gate (needs an
+# albitor checkout, golangci-lint, go, Node >= 22.17). `just compose` runs it too.
+# Usage: just seeded-lint ~/albitor/albitor
+seeded-lint albitor:
+    scripts/check-seeded-lint.sh {{albitor}}
+
 # Compose the default shells, build them and boot each locally under Playwright (the journeys),
 # with no GitHub Actions. Same prerequisites as `compose`, plus Chromium (npx playwright install).
 # Usage: just compose-journeys ~/albitor/albitor

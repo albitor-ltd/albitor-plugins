@@ -122,16 +122,6 @@ func (b *flexBool) UnmarshalJSON(raw []byte) error {
 	return nil
 }
 
-// hasScope reports whether a space-separated scope claim holds scope.
-func (c jwtClaims) hasScope(scope string) bool {
-	for _, s := range strings.Fields(c.Scope) {
-		if s == scope {
-			return true
-		}
-	}
-	return false
-}
-
 // verifyClaims returns every claim of a token that passed the check, errTokenExpired for a genuine
 // token past its expiry, errVerifierUnavailable when the pool's keys cannot be fetched, or
 // errTokenInvalid.
