@@ -6,6 +6,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Changed
+
+- `kit-carbon` `0.13.0` (Refs albitor-ltd/albitor#5642; tag follows the merge). Carbon v11:
+  `carbon-components-svelte` `0.113.2` to `0.114.5` and `carbon-icons-svelte` `13.18.0` to
+  `13.18.2` (the newest releases at least 14 days old). 0.114 is a breaking minor (v11 tokens,
+  `light` removed in favour of `Layer`, Tabs `autoWidth` removed, notification and modal role
+  changes); the kit already reads v11 token names and uses none of the removed props, so its
+  components and themes (white, g100) are unchanged. `contrast.test.ts` now finds each theme by
+  its selector list (0.114 writes the light theme as `:root,.bx--white,...{}` and the dark ones
+  as `:root[theme=g100],.bx--g100,...{}`) and reads the low-contrast toast rule's new
+  `background:var(--cds-layer,...)` form. The axe and WCAG 2.2 AA contrast audits pass.
+
 ### Added
 
 - `scripts/check-seeded-lint.sh` (`just seeded-lint <albitor checkout>`; also run by `just compose`)
