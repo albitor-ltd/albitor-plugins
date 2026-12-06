@@ -89,17 +89,6 @@ func (f *fakeCognito) answer(op string, fn func(in map[string]any) (int, any)) {
 	f.answers[op] = fn
 }
 
-func (f *fakeCognito) called(op string) bool {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	for _, c := range f.calls {
-		if c == op {
-			return true
-		}
-	}
-	return false
-}
-
 // token signs claims over the defaults of a valid ID token for sub.
 func (f *fakeCognito) token(sub string, override map[string]any) string {
 	return signToken(f.t, f.key, testKid, "RS256", f.claims(sub, override))

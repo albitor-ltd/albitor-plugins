@@ -22,6 +22,11 @@ set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 build=0
 journeys=0
+seeded_only=0
+if [[ "${1:-}" == "--seeded-lint-only" ]]; then
+  seeded_only=1
+  shift
+fi
 if [[ "${1:-}" == "--build" ]]; then
   build=1
   shift
@@ -64,6 +69,12 @@ floor_run() {
 for dir in kit kit-carbon kit-gds auth auth-carbon auth-gds auth-hosted auth-hosted-carbon auth-hosted-gds; do
   if [[ -d "$tmp/$dir/web/src" ]]; then "$root/scripts/check-kit-fixtures.sh" "$tmp/$dir/web/src" || exit 1; fi
 done
+
+# The floor's lint over every composed skeleton (albitor#5614): the runner's own lint gate, so a
+# plugin whose seeded Go or web code fails it (an unused function, say) cannot be tagged. Also run
+# alone by scripts/check-seeded-lint.sh.
+"$root/scripts/check-seeded-lint.sh" "$albitor" "$tmp" || { echo "a composed skeleton fails the floor's lint (see above): fix the plugin's seeded files" >&2; exit 1; }
+if [[ $seeded_only -eq 1 ]]; then exit 0; fi
 
 floor_run || { echo "a composed skeleton fails the platform floor (see above): fix the plugin's seeded files" >&2; exit 1; }
 

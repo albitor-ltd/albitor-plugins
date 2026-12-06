@@ -8,6 +8,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ### Added
 
+- `scripts/check-seeded-lint.sh` (`just seeded-lint <albitor checkout>`; also run by `just compose`)
+  lints every composed starter tree with the build floor's own `lint.sh`, plus `go vet` and
+  `npm run check` (Refs albitor-ltd/albitor#5614).
+- `auth-cognito` `0.13.3`, `auth-hosted` `0.7.4` (Refs albitor-ltd/albitor#5614; tags follow the
+  merge). A freshly seeded trunk failed the floor's `golangci-lint` (`unused`): `cognitoAuth.inviteOnly`,
+  `cognitoAuth.signUpMode`, `fakeCognito.called` and `jwtClaims.hasScope` were seeded but only the
+  skill examples call them. They now live in the examples, beside their callers.
 - `api-go` `0.14.0`, `auth-cognito` `0.13.2`, `auth-hosted` `0.7.3` (Refs albitor-ltd/albitor#5585
   item 3; tags follow the merge). api-go: a delete or archive route over data other people can see
   checks a role (owner or admin) on the server and answers 403 otherwise, declared in the contract so
