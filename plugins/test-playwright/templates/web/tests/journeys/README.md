@@ -9,3 +9,14 @@ Import `test` and `expect` from `../helpers/journey` (or `../helpers/seed`, whic
 
 Specs here are written before the screens exist and then pinned: builders make them pass and cannot
 change them.
+
+A supplier-backed journey takes its sample input from `supplierTestInput` rather than typing an
+invented value:
+
+```ts
+import { supplierTestInput } from "../helpers/supplier-input";
+
+// Deployed walk: the supplier's documented test input; local run: the fixture value.
+const registration = supplierTestInput("mot-history", "AB12 CDE");
+await page.getByTestId("lookup-input").fill(registration);
+```

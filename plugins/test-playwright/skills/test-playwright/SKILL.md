@@ -50,8 +50,15 @@ test("browse the claims", async ({ page, fixtureScope }) => {
   external supplier or any other uncontrolled answer returns (`if (found) {...} else {...}`, a
   try/catch that passes either way, a locator waiting for one of two results): the test is green
   whichever happens and proves nothing. Fix the answer in the fixtures and assert the one outcome it
-  must give. Specs call no supplier; the platform walks each supplier path once against the real
-  supplier when the build ends.
+  must give. Specs call no supplier directly; the platform walks each supplier path once against
+  the real supplier when the build ends. A supplier-backed journey takes its sample input from
+  `supplierTestInput(serviceId, fallback)` (`helpers/supplier-input`): on a deployed-preview walk
+  the platform sets `ALBITOR_JOURNEY_SUPPLIER_INPUTS` (JSON, `{"<service_id>": {"input": "...",
+  "source": "https://..."}}`, keyed by the plan's supplier service id) to the supplier's documented
+  test input, and the helper returns it; where it is absent (the local run, or a supplier with no
+  documented test input) the helper returns the `fallback`, the journey's fixture/reference data.
+  Never invent an input for a live lookup: a made-up value gets "no record" from a real supplier
+  and the real response path is never exercised.
 - **Seed through the app's API with `fixtureScope`**, which deletes exactly what the test created
   and fails the test if something is left behind. Never write to a database, never put records in
   the app's code, and never add a test-only route to the app (see "Seeding a deployed preview").
