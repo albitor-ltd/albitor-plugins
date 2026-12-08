@@ -44,10 +44,15 @@ export function supplierTestInputWithKind(
 	return { input, kind: kind === "documented" || kind === "verified" ? kind : "guessed" };
 }
 
+// The words every guessed-input skip opens with: the platform's walk driver reads them to record
+// the journey as unverified (never a failed walk, never a finding against the app). Do not change.
+export const SKIP_REASON_PREFIX = "guessed supplier input unanswered:";
+
 // The answer of a live supplier lookup. `noRecord`: the supplier said there is no such record.
 // `error`: the supplier failed (a server or availability error) only. A rejected credential
-// (401/403) is a wiring fault, not an unanswered guess: pass its `status` and the helper never
-// skips it, so it fails.
+// (401/403) and a missing route (404 on the app's own route) are wiring faults, not an unanswered
+// guess: pass the route's HTTP `status` when you have it and the helper never skips them, so they
+// fail. Set `noRecord` only for the supplier's own no-record answer.
 export type SupplierAnswer = { noRecord?: boolean; error?: boolean; status?: number };
 
 // Call right after the supplier-backed step, with the screen's answer. When the input was only
@@ -63,8 +68,8 @@ export function skipIfGuessedInputUnanswered(
 	answer: SupplierAnswer,
 ): boolean {
 	if (input.kind !== "guessed" || !(answer.noRecord || answer.error)) return false;
-	if (answer.status === 401 || answer.status === 403) return false;
+	if (answer.status === 401 || answer.status === 403 || answer.status === 404) return false;
 	const what = answer.error ? "answered an error" : "found no record";
-	skip(true, `${serviceId}: the supplier ${what} for a guessed input, so this path is unverified`);
+	skip(true, `${SKIP_REASON_PREFIX} ${serviceId} ${what}, so this path is unverified`);
 	return true;
 }

@@ -28,7 +28,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   Every supplier-seeded step goes through `supplierTestInputWithKind` plus
   `skipIfGuessedInputUnanswered`: the journeys README and skill now lead with the kind-aware form
   and warn that plain `supplierTestInput` drops the kind. The helper accepts kind `verified` and
-  holds it like `documented` (never skips). The 401, 403 and route-404 refusal is unchanged.
+  holds it like `documented` (never skips). The helper's skip reason opens with
+  `guessed supplier input unanswered:`, which the platform's walk driver reads to record the walk as
+  unverified (never a finding against the app). A 401, 403 or route 404 `status` is never skipped.
 - `test-playwright` `0.11.0` (Refs albitor-ltd/albitor#5693, stream #5621; tag follows the merge).
   Each `ALBITOR_JOURNEY_SUPPLIER_INPUTS` entry gains `kind` (`documented` or `guessed`). New
   `supplierTestInputWithKind(serviceId, fallback)` returns `{input, kind}` (absent kind is

@@ -41,6 +41,11 @@ describe("supplierTestInputWithKind", () => {
 		assert.deepEqual(supplierTestInputWithKind("c", "F"), { input: "3", kind: "guessed" });
 		assert.deepEqual(supplierTestInputWithKind("d", "F"), { input: "4", kind: "guessed" });
 	});
+	it("never skips a route 404", () => {
+		let skipped = false;
+		skipIfGuessedInputUnanswered(() => { skipped = true; }, "v", { kind: "guessed" }, { noRecord: true, status: 404 });
+		assert.equal(skipped, false);
+	});
 	it("keeps a verified kind, which never skips", () => {
 		process.env[KEY] = JSON.stringify({ v: { input: "5", kind: "verified" } });
 		const got = supplierTestInputWithKind("v", "F");
@@ -71,7 +76,8 @@ describe("skipIfGuessedInputUnanswered", () => {
 			assert.equal(skipped, true);
 			assert.equal(calls.length, 1);
 			assert.equal(calls[0][0], true);
-			assert.match(calls[0][1], /^mot: /);
+			assert.match(calls[0][1], /mot /);
+			assert.match(calls[0][1], /^guessed supplier input unanswered: /);
 			assert.match(calls[0][1], /unverified/);
 		}
 	});
