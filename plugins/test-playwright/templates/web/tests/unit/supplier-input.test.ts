@@ -41,6 +41,14 @@ describe("supplierTestInputWithKind", () => {
 		assert.deepEqual(supplierTestInputWithKind("c", "F"), { input: "3", kind: "guessed" });
 		assert.deepEqual(supplierTestInputWithKind("d", "F"), { input: "4", kind: "guessed" });
 	});
+	it("keeps a verified kind, which never skips", () => {
+		process.env[KEY] = JSON.stringify({ v: { input: "5", kind: "verified" } });
+		const got = supplierTestInputWithKind("v", "F");
+		assert.deepEqual(got, { input: "5", kind: "verified" });
+		let skipped = false;
+		skipIfGuessedInputUnanswered(() => { skipped = true; }, "v", got, { noRecord: true });
+		assert.equal(skipped, false);
+	});
 	it("treats the fixture fallback as documented", () => {
 		assert.deepEqual(supplierTestInputWithKind("a", "F"), { input: "F", kind: "documented" });
 		process.env[KEY] = "{not json";

@@ -24,6 +24,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ### Added
 
+- `test-playwright` `0.12.0` (Refs albitor-ltd/albitor#5697, stream #5621; tag follows the merge).
+  Every supplier-seeded step goes through `supplierTestInputWithKind` plus
+  `skipIfGuessedInputUnanswered`: the journeys README and skill now lead with the kind-aware form
+  and warn that plain `supplierTestInput` drops the kind. The helper accepts kind `verified` and
+  holds it like `documented` (never skips). The 401, 403 and route-404 refusal is unchanged.
 - `test-playwright` `0.11.0` (Refs albitor-ltd/albitor#5693, stream #5621; tag follows the merge).
   Each `ALBITOR_JOURNEY_SUPPLIER_INPUTS` entry gains `kind` (`documented` or `guessed`). New
   `supplierTestInputWithKind(serviceId, fallback)` returns `{input, kind}` (absent kind is

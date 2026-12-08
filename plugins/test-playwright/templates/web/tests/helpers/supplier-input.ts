@@ -6,11 +6,12 @@
 // Each `input` is the supplier's documented test example (or a known-valid value), so a
 // supplier-backed journey exercises the real response path instead of a live "no record" answer.
 // Each entry also carries `kind`: "documented" when the supplier's own docs name the input, else
-// "guessed" (an absent or unknown kind counts as guessed). The variable is absent on the local
+// "guessed" (an absent or unknown kind counts as guessed); "verified" (a value confirmed live) is
+// held like "documented": it never skips. The variable is absent on the local
 // run and when no supplier has a documented test input; the journey then uses its fixture or
 // reference data. Never invent an input for a live lookup.
 
-export type SupplierInputKind = "documented" | "guessed";
+export type SupplierInputKind = "documented" | "verified" | "guessed";
 
 // The documented test input for `serviceId`, or `fallback` when the variable is absent, is not
 // valid JSON, or holds no non-empty string input for that service. Never throws.
@@ -40,7 +41,7 @@ export function supplierTestInputWithKind(
 	if (typeof entry !== "object" || entry === null) return own;
 	const { input, kind } = entry as Record<string, unknown>;
 	if (typeof input !== "string" || input.trim() === "") return own;
-	return { input, kind: kind === "documented" ? "documented" : "guessed" };
+	return { input, kind: kind === "documented" || kind === "verified" ? kind : "guessed" };
 }
 
 // The answer of a live supplier lookup. `noRecord`: the supplier said there is no such record.

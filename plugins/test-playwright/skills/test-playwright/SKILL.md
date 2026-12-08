@@ -65,7 +65,10 @@ test("browse the claims", async ({ page, fixtureScope }) => {
   with no record or an error says nothing about the app: right after that step call
   `skipIfGuessedInputUnanswered(test.skip, serviceId, input, {noRecord, error, status})`, which skips the
   test with a reason naming the supplier, so the walk records the journey as unverified (never a
-  pass, never an app failure). `error` means a supplier server or availability failure only: a
+  pass, never an app failure). Every step seeded by a supplier input goes through this pair: never
+  take the value from plain `supplierTestInput` and hard-assert a 200 or a result on the answer, which
+  fails the walk when a guessed input gets no record. `verified` (a value confirmed live) is held
+  like `documented`. `error` means a supplier server or availability failure only: a
   rejected credential (401/403) is a real wiring fault, pass its `status` and it fails. A
   documented input that fails is a real failure: do not skip it. This is not an either-branch
   pass: a skip is never green, and it applies only to a guessed input, never to a controlled one.
