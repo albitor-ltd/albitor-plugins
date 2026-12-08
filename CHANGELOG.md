@@ -24,6 +24,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ### Added
 
+- `test-playwright` `0.10.0` (Refs albitor-ltd/albitor#5688, stream #5621; tag follows the merge).
+  Supplier-backed journeys use the supplier's documented test input on a deployed walk. New env
+  contract: the platform sets `ALBITOR_JOURNEY_SUPPLIER_INPUTS`, JSON
+  `{"<service_id>": {"input": "...", "source": "https://..."}}`, keyed by the plan's supplier
+  service id; it is absent on the local run and when no supplier has a documented test input. New
+  helper `supplierTestInput(serviceId, fallback)` (`helpers/supplier-input.ts`, with a unit test)
+  returns the input, or the fallback fixture value when the variable is absent or malformed. The
+  skill no longer says only "fix the supplier's answer in fixtures": it says never to invent an
+  input for a live lookup.
 - `web-svelte` `0.12.0`, `kit-carbon` `0.14.0`, `kit-gds` `0.14.0`, `kit-shadcn` `0.19.0`,
   `deploy-byoa-aws` `0.13.0`, `deploy-hosted` `0.10.0`, `test-playwright` `0.8.0` (Refs
   albitor-ltd/albitor#5642 item 2; tags follow the merge). Template dependencies to the newest
