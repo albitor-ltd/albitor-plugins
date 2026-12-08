@@ -52,7 +52,8 @@ test("browse the claims", async ({ page, fixtureScope }) => {
   whichever happens and proves nothing. Fix the answer in the fixtures and assert the one outcome it
   must give. Specs call no supplier directly; the platform walks each supplier path once against
   the real supplier when the build ends. A supplier-backed journey takes its sample input from
-  `supplierTestInput(serviceId, fallback)` (`helpers/supplier-input`): on a deployed-preview walk
+  `supplierTestInputWithKind(serviceId, fallback)` (`helpers/supplier-input`; plain
+  `supplierTestInput` is the same without the kind, for a value no step asserts a supplier answer on): on a deployed-preview walk
   the platform sets `ALBITOR_JOURNEY_SUPPLIER_INPUTS` (JSON, `{"<service_id>": {"input": "...",
   "source": "https://..."}}`, keyed by the plan's supplier service id) to the supplier's documented
   test input, and the helper returns it; where it is absent (the local run, or a supplier with no
@@ -65,8 +66,12 @@ test("browse the claims", async ({ page, fixtureScope }) => {
   with no record or an error says nothing about the app: right after that step call
   `skipIfGuessedInputUnanswered(test.skip, serviceId, input, {noRecord, error, status})`, which skips the
   test with a reason naming the supplier, so the walk records the journey as unverified (never a
-  pass, never an app failure). `error` means a supplier server or availability failure only: a
-  rejected credential (401/403) is a real wiring fault, pass its `status` and it fails. A
+  pass, never an app failure). Every step seeded by a supplier input goes through this pair: never
+  take the value from plain `supplierTestInput` and hard-assert a 200 or a result on the answer, which
+  fails the walk when a guessed input gets no record. `verified` (a value confirmed live) is held
+  like `documented`. `error` means a supplier server or availability failure only: a
+  rejected credential (401/403) or a 404 on the app's own route is a real wiring fault, pass its
+  `status` and it fails. A
   documented input that fails is a real failure: do not skip it. This is not an either-branch
   pass: a skip is never green, and it applies only to a guessed input, never to a controlled one.
 - **Seed through the app's API with `fixtureScope`**, which deletes exactly what the test created
