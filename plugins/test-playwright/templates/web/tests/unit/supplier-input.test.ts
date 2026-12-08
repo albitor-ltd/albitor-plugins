@@ -49,7 +49,10 @@ describe("supplierTestInputWithKind", () => {
 });
 
 describe("skipIfGuessedInputUnanswered", () => {
-	const run = (kind: "documented" | "guessed", answer: { noRecord?: boolean; error?: boolean }) => {
+	const run = (
+		kind: "documented" | "guessed",
+		answer: { noRecord?: boolean; error?: boolean; status?: number },
+	) => {
 		const calls: [boolean, string][] = [];
 		const skipped = skipIfGuessedInputUnanswered((c, r) => calls.push([c, r]), "mot", { kind }, answer);
 		return { skipped, calls };
@@ -70,6 +73,27 @@ describe("skipIfGuessedInputUnanswered", () => {
 			assert.equal(skipped, false);
 			assert.equal(calls.length, 0);
 		}
+	});
+	it("skips when both noRecord and error are set, naming the error", () => {
+		const { skipped, calls } = run("guessed", { noRecord: true, error: true });
+		assert.equal(skipped, true);
+		assert.match(calls[0][1], /answered an error/);
+	});
+	it("never skips a rejected credential (401/403)", () => {
+		for (const status of [401, 403]) {
+			const { skipped, calls } = run("guessed", { error: true, status });
+			assert.equal(skipped, false, String(status));
+			assert.equal(calls.length, 0);
+		}
+		assert.equal(run("guessed", { error: true, status: 503 }).skipped, true);
+	});
+	it("reads a documented kind from a real env entry and does not skip it", () => {
+		process.env[KEY] = JSON.stringify({ mot: { input: "AB12CDE", source: "https://x.test", kind: "documented" } });
+		const input = supplierTestInputWithKind("mot", "F");
+		assert.equal(input.kind, "documented");
+		const calls: unknown[] = [];
+		assert.equal(skipIfGuessedInputUnanswered((c, r) => calls.push([c, r]), "mot", input, { noRecord: true }), false);
+		assert.equal(calls.length, 0);
 	});
 	it("does nothing when the supplier answered", () => {
 		assert.equal(run("guessed", {}).skipped, false);

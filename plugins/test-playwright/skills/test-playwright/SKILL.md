@@ -63,9 +63,12 @@ test("browse the claims", async ({ page, fixtureScope }) => {
   `supplierTestInputWithKind(serviceId, fallback)` returns `{input, kind}` (absent kind is
   `guessed`; the journey's own fallback is `documented`). A guessed input the live supplier answers
   with no record or an error says nothing about the app: right after that step call
-  `skipIfGuessedInputUnanswered(test.skip, serviceId, input, {noRecord, error})`, which skips the
+  `skipIfGuessedInputUnanswered(test.skip, serviceId, input, {noRecord, error, status})`, which skips the
   test with a reason naming the supplier, so the walk records the journey as unverified (never a
-  pass, never an app failure). A documented input that fails is a real failure: do not skip it.
+  pass, never an app failure). `error` means a supplier server or availability failure only: a
+  rejected credential (401/403) is a real wiring fault, pass its `status` and it fails. A
+  documented input that fails is a real failure: do not skip it. This is not an either-branch
+  pass: a skip is never green, and it applies only to a guessed input, never to a controlled one.
 - **Seed through the app's API with `fixtureScope`**, which deletes exactly what the test created
   and fails the test if something is left behind. Never write to a database, never put records in
   the app's code, and never add a test-only route to the app (see "Seeding a deployed preview").

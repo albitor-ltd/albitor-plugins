@@ -31,7 +31,13 @@ import { skipIfGuessedInputUnanswered, supplierTestInputWithKind } from "../help
 const input = supplierTestInputWithKind("mot-history", "AB12 CDE");
 await page.getByTestId("lookup-input").fill(input.input);
 await page.getByTestId("lookup-submit").click();
-const noRecord = await page.getByTestId("lookup-no-record").isVisible();
-const error = await page.getByTestId("lookup-error").isVisible();
-skipIfGuessedInputUnanswered(test.skip, "mot-history", input, { noRecord, error });
+const result = page.getByTestId("lookup-result");
+const noRecord = page.getByTestId("lookup-no-record");
+const error = page.getByTestId("lookup-error");
+await expect(result.or(noRecord).or(error)).toBeVisible(); // wait for the answer first
+skipIfGuessedInputUnanswered(test.skip, "mot-history", input, {
+  noRecord: await noRecord.isVisible(),
+  error: await error.isVisible(),
+});
+await expect(result).toBeVisible(); // the one outcome the spec asserts
 ```
