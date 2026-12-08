@@ -1,27 +1,69 @@
 // Starting point (test-playwright).
 
 // On a deployed-preview walk the platform sets `ALBITOR_JOURNEY_SUPPLIER_INPUTS`, a JSON object
-// keyed by the plan's supplier service id: `{"<service_id>": {"input": "...", "source": "https://..."}}`.
+// keyed by the plan's supplier service id:
+// `{"<service_id>": {"input": "...", "source": "https://...", "kind": "documented"}}`.
 // Each `input` is the supplier's documented test example (or a known-valid value), so a
 // supplier-backed journey exercises the real response path instead of a live "no record" answer.
-// The variable is absent on the local run and when no supplier has a documented test input; the
-// journey then uses its fixture/reference data. Never invent an input for a live lookup.
+// Each entry also carries `kind`: "documented" when the supplier's own docs name the input, else
+// "guessed" (an absent or unknown kind counts as guessed). The variable is absent on the local
+// run and when no supplier has a documented test input; the journey then uses its fixture or
+// reference data. Never invent an input for a live lookup.
+
+export type SupplierInputKind = "documented" | "guessed";
 
 // The documented test input for `serviceId`, or `fallback` when the variable is absent, is not
 // valid JSON, or holds no non-empty string input for that service. Never throws.
 export function supplierTestInput(serviceId: string, fallback: string): string {
+	return supplierTestInputWithKind(serviceId, fallback).input;
+}
+
+// The input and its kind. The fallback is the journey's own fixture data, so it is `documented`:
+// a fixture the spec controls fails for real. Only an input the platform supplied, and marked
+// guessed or left unmarked, is `guessed`.
+export function supplierTestInputWithKind(
+	serviceId: string,
+	fallback: string,
+): { input: string; kind: SupplierInputKind } {
+	const own = { input: fallback, kind: "documented" as const };
 	const raw = process.env.ALBITOR_JOURNEY_SUPPLIER_INPUTS;
-	if (!raw) return fallback;
+	if (!raw) return own;
 	let parsed: unknown;
 	try {
 		parsed = JSON.parse(raw);
 	} catch {
-		return fallback;
+		return own;
 	}
-	if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return fallback;
-	if (!Object.hasOwn(parsed, serviceId)) return fallback;
+	if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return own;
+	if (!Object.hasOwn(parsed, serviceId)) return own;
 	const entry = (parsed as Record<string, unknown>)[serviceId];
-	if (typeof entry !== "object" || entry === null) return fallback;
-	const input = (entry as Record<string, unknown>).input;
-	return typeof input === "string" && input.trim() !== "" ? input : fallback;
+	if (typeof entry !== "object" || entry === null) return own;
+	const { input, kind } = entry as Record<string, unknown>;
+	if (typeof input !== "string" || input.trim() === "") return own;
+	return { input, kind: kind === "documented" ? "documented" : "guessed" };
+}
+
+// The answer of a live supplier lookup. `noRecord`: the supplier said there is no such record.
+// `error`: the supplier failed (a server or availability error) only. A rejected credential
+// (401/403) is a wiring fault, not an unanswered guess: pass its `status` and the helper never
+// skips it, so it fails.
+export type SupplierAnswer = { noRecord?: boolean; error?: boolean; status?: number };
+
+// Call right after the supplier-backed step, with the screen's answer. When the input was only
+// guessed and the supplier found no record or errored, the test is skipped with a reason naming
+// the supplier: the platform's walk then records the journey as unverified, never a pass and
+// never an app failure. A documented input (or the journey's own fixture) and an auth rejection
+// (401/403) are left to fail. Returns true when it skipped; the caller passes `test.skip` so
+// this helper imports nothing.
+export function skipIfGuessedInputUnanswered(
+	skip: (condition: boolean, reason: string) => void,
+	serviceId: string,
+	input: { kind: SupplierInputKind },
+	answer: SupplierAnswer,
+): boolean {
+	if (input.kind !== "guessed" || !(answer.noRecord || answer.error)) return false;
+	if (answer.status === 401 || answer.status === 403) return false;
+	const what = answer.error ? "answered an error" : "found no record";
+	skip(true, `${serviceId}: the supplier ${what} for a guessed input, so this path is unverified`);
+	return true;
 }

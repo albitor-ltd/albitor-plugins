@@ -24,6 +24,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ### Added
 
+- `test-playwright` `0.11.0` (Refs albitor-ltd/albitor#5693, stream #5621; tag follows the merge).
+  Each `ALBITOR_JOURNEY_SUPPLIER_INPUTS` entry gains `kind` (`documented` or `guessed`). New
+  `supplierTestInputWithKind(serviceId, fallback)` returns `{input, kind}` (absent kind is
+  `guessed`, the fixture fallback is `documented`); `supplierTestInput` is unchanged. New
+  `skipIfGuessedInputUnanswered(test.skip, serviceId, input, {noRecord, error})` skips the test
+  with a reason naming the supplier when a guessed input got no record or an error, which the
+  deployed walk records as not verified (Playwright's skipped status), never a pass and never an
+  app failure; a documented input still fails. Skill and journeys README updated.
 - `test-playwright` `0.10.0` (Refs albitor-ltd/albitor#5688, stream #5621; tag follows the merge).
   Supplier-backed journeys use the supplier's documented test input on a deployed walk. New env
   contract: the platform sets `ALBITOR_JOURNEY_SUPPLIER_INPUTS`, JSON
