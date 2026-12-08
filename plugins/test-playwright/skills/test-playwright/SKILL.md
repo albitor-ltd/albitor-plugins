@@ -59,6 +59,13 @@ test("browse the claims", async ({ page, fixtureScope }) => {
   documented test input) the helper returns the `fallback`, the journey's fixture/reference data.
   Never invent an input for a live lookup: a made-up value gets "no record" from a real supplier
   and the real response path is never exercised.
+  Each entry also has `kind`, `documented` (the supplier's docs name the input) or `guessed`;
+  `supplierTestInputWithKind(serviceId, fallback)` returns `{input, kind}` (absent kind is
+  `guessed`; the journey's own fallback is `documented`). A guessed input the live supplier answers
+  with no record or an error says nothing about the app: right after that step call
+  `skipIfGuessedInputUnanswered(test.skip, serviceId, input, {noRecord, error})`, which skips the
+  test with a reason naming the supplier, so the walk records the journey as unverified (never a
+  pass, never an app failure). A documented input that fails is a real failure: do not skip it.
 - **Seed through the app's API with `fixtureScope`**, which deletes exactly what the test created
   and fails the test if something is left behind. Never write to a database, never put records in
   the app's code, and never add a test-only route to the app (see "Seeding a deployed preview").

@@ -20,3 +20,18 @@ import { supplierTestInput } from "../helpers/supplier-input";
 const registration = supplierTestInput("mot-history", "AB12 CDE");
 await page.getByTestId("lookup-input").fill(registration);
 ```
+
+When the input may only be a guess, read its kind and skip, rather than fail, if the live supplier
+answers no record or an error. The walk then records the journey as unverified, with your reason.
+A documented input that fails still fails the test:
+
+```ts
+import { skipIfGuessedInputUnanswered, supplierTestInputWithKind } from "../helpers/supplier-input";
+
+const input = supplierTestInputWithKind("mot-history", "AB12 CDE");
+await page.getByTestId("lookup-input").fill(input.input);
+await page.getByTestId("lookup-submit").click();
+const noRecord = await page.getByTestId("lookup-no-record").isVisible();
+const error = await page.getByTestId("lookup-error").isVisible();
+skipIfGuessedInputUnanswered(test.skip, "mot-history", input, { noRecord, error });
+```
