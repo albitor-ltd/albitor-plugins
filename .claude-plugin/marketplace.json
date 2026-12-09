@@ -178,8 +178,8 @@
         "source": "git-subdir",
         "url": "albitor-ltd/albitor-plugins",
         "path": "plugins/api-go",
-        "ref": "api-go/v0.14.0",
-        "sha": "b3dc3de0f07c9345994314e5d44a6b4645ce34b2"
+        "ref": "api-go/v0.15.0",
+        "sha": "89ac1722a22574d06d212d979a3d6e75102af844"
       },
       "description": "The api-runtime plugin: a Go HTTP server skeleton with request logging and correlation ids, a middleware chain, routes and paging, a health route, an OpenAPI contract and the local test issuer, behind the api.middleware and api.routes slots.",
       "category": "development",
