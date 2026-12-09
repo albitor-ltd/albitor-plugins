@@ -30,6 +30,35 @@ func TestNewFailsClearlyWhenTheBaseURLIsUnset(t *testing.T) {
 	}
 }
 
+func TestLocalRunWithNoCredentialServesAMarkedSampleNeverANotConfiguredError(t *testing.T) {
+	c, err := New(envOf(map[string]string{"ALBITOR_LOCAL": "1"}))
+	if err != nil {
+		t.Fatalf("a local run with no credential must not fail as not configured: %v", err)
+	}
+	rec, err := c.Fetch(context.Background(), "R-100")
+	if err != nil || !rec.Sample || rec.Reference == "" {
+		t.Fatalf("rec %+v, err %v: want a sample record", rec, err)
+	}
+	if !errors.Is(rec.Persistable(), ErrSample) {
+		t.Error("a sample is never persistable")
+	}
+}
+
+func TestLocalRunWithTheCredentialCallsTheLiveSupplier(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(documentedResponse))
+	}))
+	t.Cleanup(srv.Close)
+	c, err := New(envOf(map[string]string{"ALBITOR_LOCAL": "1", EnvAPIKey: "k", EnvBaseURL: srv.URL}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	rec, err := c.Fetch(context.Background(), "R-100")
+	if err != nil || rec.Sample {
+		t.Fatalf("rec %+v, err %v: want a real record", rec, err)
+	}
+}
+
 func TestTheFixtureHasOnlyTheDocumentedFields(t *testing.T) {
 	dec := json.NewDecoder(bytes.NewReader([]byte(documentedResponse)))
 	dec.DisallowUnknownFields()

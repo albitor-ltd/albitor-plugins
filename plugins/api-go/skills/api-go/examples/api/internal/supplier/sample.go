@@ -13,6 +13,11 @@ import (
 // that later passes or lies years ahead. Never write a fixed future year into a fixture.
 var FixtureAuthored = time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 
+// SampleBody is the supplier's documented example response, unchanged: exactly the documented
+// fields and none other, taken from its published documentation when you build. It is what the
+// client serves, marked Sample, under ALBITOR_LOCAL=1 with no credential.
+const SampleBody = `{"reference":"R-100","status":"active","due":"2026-01-15"}`
+
 // Record is the app's own wrapper for a supplier answer. Sample is the marker: it lives here, on
 // the app's record, and never as a field added to Lookup (which stays the documented response).
 type Record struct {
