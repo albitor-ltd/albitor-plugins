@@ -518,6 +518,11 @@ Worked example in `examples/api/internal/supplier/` (copy to the same path; stan
   non-secret `config` entry with the value the person gave, read it with `os.Getenv`, and when it
   is empty fail clearly (`SUPPLIER_BASE_URL is not set`). A URL guessed from memory is a wrong host
   that reads like a network fault. The key, if any, is a secret (see above).
+- **One rule for a local run.** Under `ALBITOR_LOCAL=1` with no credential the supplier client serves
+  a sample shaped by the supplier's documented schema (`SampleBody`), marked as a sample (`Fetch`
+  returns a `Record` with `Sample: true`, shown as a sample in the UI); with the credential it calls
+  the live supplier. A route never answers 503 "not configured" locally: the verify run's
+  routes-configured probe fails any route that does. Deployed, a missing base URL still fails clearly.
 - **Fixtures are honest.** A local fixture for the supplier's answer is the supplier's documented
   response, field for field, and nothing else: no field added to make a test or a screen pass. If
   the app needs a value the documented response lacks, report that gap; do not invent the field.

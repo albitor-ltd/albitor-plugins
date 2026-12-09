@@ -88,6 +88,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   a major), @types/node 24.x, Terraform 1.17.2 and AWS provider 6.73.0 (newer releases are under 14
   days old), Node 24.22.3 (24.23.0 is under 14 days old).
 
+- `api-go` `0.15.0` (Refs albitor-ltd/albitor#5706; tag follows the merge). One supplier rule for a local
+  run: under `ALBITOR_LOCAL=1` with no credential the example supplier client serves a sample of the
+  documented response (`SampleBody`, `Fetch`), marked `Sample`; with the credential it calls the live
+  supplier; never a 503 "not configured" locally. The skill states the rule.
 - `api-go` `0.14.0`, `auth-cognito` `0.13.2`, `auth-hosted` `0.7.3` (Refs albitor-ltd/albitor#5585
   item 3; tags follow the merge). api-go: a delete or archive route over data other people can see
   checks a role (owner or admin) on the server and answers 403 otherwise, declared in the contract so

@@ -19,6 +19,9 @@ import (
 // from memory is a wrong host that reads like a network fault.
 const EnvBaseURL = "SUPPLIER_BASE_URL"
 
+// EnvAPIKey names the secret holding the supplier's credential. Rename it to the supplier's own.
+const EnvAPIKey = "SUPPLIER_API_KEY"
+
 // Lookup is the supplier's documented response, field for field. Add a field only when the
 // supplier's documentation gives it. Both fields are required: a response without one is an
 // error, not a zero value, so a gap shows on the first call rather than in the deployed walk.
@@ -30,13 +33,22 @@ type Lookup struct {
 
 // Client calls the supplier. Build it with New.
 type Client struct {
-	base string
-	http *http.Client
+	base   string
+	http   *http.Client
+	sample bool
 }
 
 // New reads the base URL from getenv (pass os.Getenv) and fails clearly when it is unset or not an
 // absolute http(s) URL. Call it at start, or on first use, so a missing entry is named.
+//
+// The one rule for a local run: under ALBITOR_LOCAL=1 with no credential, the client serves a
+// sample (Fetch returns a Record marked Sample) instead of failing, so no route answers 503 "not
+// configured" locally; with the credential it calls the live supplier. Deployed, with no
+// ALBITOR_LOCAL, a missing base URL still fails clearly.
 func New(getenv func(string) string) (*Client, error) {
+	if getenv("ALBITOR_LOCAL") == "1" && strings.TrimSpace(getenv(EnvAPIKey)) == "" {
+		return &Client{sample: true}, nil
+	}
 	raw := strings.TrimRight(strings.TrimSpace(getenv(EnvBaseURL)), "/")
 	if raw == "" {
 		return nil, errors.New(EnvBaseURL + " is not set")
@@ -46,6 +58,20 @@ func New(getenv func(string) string) (*Client, error) {
 		return nil, fmt.Errorf("%s is not an absolute http(s) URL", EnvBaseURL)
 	}
 	return &Client{base: raw, http: &http.Client{Timeout: 10 * time.Second}}, nil
+}
+
+// Fetch is Get wrapped as the app's Record: a sample record from the documented example body when the
+// client is in its local no-credential mode, a real one otherwise. Routes call Fetch, so a sample
+// is marked on every path and Persistable refuses it.
+func (c *Client) Fetch(ctx context.Context, reference string) (Record, error) {
+	if c.sample {
+		return LoadFixture([]byte(SampleBody), time.Now())
+	}
+	l, err := c.Get(ctx, reference)
+	if err != nil {
+		return Record{}, err
+	}
+	return Real(l), nil
 }
 
 // Get fetches one record by reference. A 404 is ErrNotFound; any other non-200 is an error.
