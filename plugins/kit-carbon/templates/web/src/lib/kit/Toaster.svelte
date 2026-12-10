@@ -1,6 +1,7 @@
 <!-- A starting point, then yours: render once, near the root. Messages come from
-     toast.push(). Nothing disappears on a timer, so nobody is cut off mid-read (WCAG 2.2.1); each
-     toast has a dismiss button. Both live regions are always in the page, because a region
+     toast.push(). A toast goes after 10 seconds (TOAST_DURATION_MS), but the timer stops while the
+     pointer is over it or focus is inside it, so nobody is cut off mid-read (WCAG 2.2.1, 2.2.2);
+     each toast also has a dismiss button. Both live regions are always in the page, because a region
      inserted together with its message is often not announced. The toasts use Carbon's toast
      classes and icon and close button, not its ToastNotification: that one sets its own alert role
      and puts the message in a heading, which would announce twice and break the heading order.
@@ -15,7 +16,14 @@
 </script>
 
 {#snippet item(t: Toast)}
-	<div class="bx--toast-notification bx--toast-notification--low-contrast bx--toast-notification--low-contrast-{t.tone}">
+	<div
+		role="presentation"
+		class="bx--toast-notification bx--toast-notification--low-contrast bx--toast-notification--low-contrast-{t.tone}"
+		onmouseenter={() => toast.pause(t.id, 'hover')}
+		onmouseleave={() => toast.resume(t.id, 'hover')}
+		onfocusin={() => toast.pause(t.id, 'focus')}
+		onfocusout={() => toast.resume(t.id, 'focus')}
+	>
 		<NotificationIcon notificationType="toast" kind={t.tone} />
 		<div class="bx--toast-notification__details">
 			<p class="bx--toast-notification__title">{t.message}</p>

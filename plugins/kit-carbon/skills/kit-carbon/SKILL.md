@@ -52,8 +52,9 @@ together; `web/knip.json` keeps the fixture folders out of the end-of-build prun
 | A confirmation or small task | `<Dialog bind:open title description>` with an `actions` snippet |
 | Feedback after an action | `toast.push({ message, tone })` (`tone`: `info`, `success`, `error`) |
 
-`AppShell` already renders the one `<Toaster />`; do not render a second. Toasts never disappear on
-a timer and each can be dismissed.
+`AppShell` already renders the one `<Toaster />`; do not render a second. A toast goes after 10 seconds
+(`TOAST_DURATION_MS`), waits while the pointer is over it or focus is inside it, and each can be
+dismissed. Because it goes, a failure also needs a persistent alert with a retry, not only a toast.
 
 The shell is Carbon's: a fixed header, a side nav on the left (a hamburger below 1056px), and the
 page in `main`. Do not add a second nav. Pages sit inside Carbon's padding; use Carbon's `Grid`

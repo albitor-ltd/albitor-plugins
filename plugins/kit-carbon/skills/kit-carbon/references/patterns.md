@@ -52,7 +52,7 @@ page out; its `Row` and `Column` take the breakpoints.
 ## Errors and loading
 
 Show a loading state in the place the content will appear (Carbon's `InlineLoading` or a skeleton),
-and an error with a retry `Button` there too, not only a toast: a toast is gone once dismissed.
+and an error with a retry `Button` there too, not only a toast: a toast is gone once dismissed and after 10 seconds.
 
 ## Navigation on a phone
 `AppShell` already handles it: Carbon's UI shell closes the side nav below its 66rem breakpoint and

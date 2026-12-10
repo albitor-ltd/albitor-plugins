@@ -1,6 +1,6 @@
 <!-- The loading and failed states of a page, shown where
      the content will appear. Loading is a polite status; a failure is an alert with a retry,
-     because a toast is gone once dismissed. -->
+     because a toast is gone once dismissed or after 10 seconds. -->
 <script lang="ts">
 	import Button from '../Button.svelte';
 

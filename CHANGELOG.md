@@ -8,6 +8,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ### Changed
 
+- `kit-carbon` `0.15.0`, `kit-shadcn` `0.20.0` (tags follow the merge). Toasts auto-dismiss 10
+  seconds after they are shown (reverses "toasts never disappear on a timer"). `toast.svelte.ts`
+  exports `TOAST_DURATION_MS` (10 000) and the queue gains `pause(id, by)` and `resume(id, by)`:
+  the Toaster holds a toast while the pointer is over it or focus is inside it (WCAG 2.2.1,
+  2.2.2) and its remaining time runs on after leave or blur. The dismiss button stays; dismiss,
+  clear and the five-toast cap all clear the timer. A failure still needs a persistent alert with
+  a retry, not only a toast. SKILL.md, components.md and patterns.md updated.
 - `kit-carbon` `0.13.0` (Refs albitor-ltd/albitor#5642; tag follows the merge). Carbon v11:
   `carbon-components-svelte` `0.113.2` to `0.114.5` and `carbon-icons-svelte` `13.18.0` to
   `13.18.2` (the newest releases at least 14 days old). 0.114 is a breaking minor (v11 tokens,

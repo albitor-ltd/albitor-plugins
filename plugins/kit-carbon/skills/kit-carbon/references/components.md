@@ -13,7 +13,7 @@ and https://carbondesignsystem.com for the guidance.
 | `Field` | `label`, `value` (bindable), `hint?`, `error?`, `multiline?`, `rows?`, any `<input>` attribute | Carbon `TextInput` / `TextArea`; generates its own id; `error` sets `aria-invalid`; the hint stays when there is an error |
 | `Table` | `caption`, `columns: {key, label}[]`, `rows`, `emptyTitle?`, `emptyDescription?` | The first column is the row header. Empty rows render an `EmptyState`. For sorting or selection use Carbon's `DataTable` |
 | `Dialog` | `open` (bindable), `title`, `description`, `children?`, `actions?` | Carbon `Modal` (passive, so the footer is yours: put buttons in `actions`). It stays in the page, inert, while closed |
-| `Toaster`, `toast` | `toast.push({ message, tone? })`, `dismiss(id)`, `clear()` | At most 5 shown, message 1 to 500 characters, no auto-dismiss |
+| `Toaster`, `toast` | `toast.push({ message, tone? })`, `dismiss(id)`, `clear()` | At most 5 shown, message 1 to 500 characters, auto-dismiss after 10 s (paused while hovered or focused) |
 | `EmptyState` | `title`, `description?`, `level?` (2 to 4), `action?` | Say why it is empty and what to do |
 
 ## Extending
