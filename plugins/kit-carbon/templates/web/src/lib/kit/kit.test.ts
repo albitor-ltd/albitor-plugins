@@ -6,10 +6,10 @@
 // fixture in __fixtures__/ (button.test.ts, field.test.ts, table.test.ts, emptystate.test.ts,
 // dialog.test.ts), so a piece an app never uses can go with its fixture and its test.
 import type { JSDOM } from 'jsdom';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { audit as auditDom, serverDom } from './__fixtures__/dom';
 import ShellFixture from './__fixtures__/ShellFixture.svelte';
-import { toast } from './toast.svelte';
+import { MAX_TOASTS, TOAST_DURATION_MS, toast } from './toast.svelte';
 
 let dom: JSDOM;
 
@@ -140,5 +140,62 @@ describe('Toaster', () => {
 	it('rejects a message that is empty or absurdly long', () => {
 		expect(() => toast.push({ message: '' })).toThrow();
 		expect(() => toast.push({ message: 'x'.repeat(501) })).toThrow();
+	});
+});
+
+describe('toast auto-dismiss', () => {
+	beforeEach(() => vi.useFakeTimers());
+	afterEach(() => vi.useRealTimers());
+
+	it('goes 10 seconds after it is shown', () => {
+		toast.push({ message: 'Saved' });
+		vi.advanceTimersByTime(TOAST_DURATION_MS - 1);
+		expect(toast.items).toHaveLength(1);
+		vi.advanceTimersByTime(1);
+		expect(toast.items).toHaveLength(0);
+	});
+
+	it('stays while the pointer is over it or focus is inside it', () => {
+		const hovered = toast.push({ message: 'a' });
+		const focused = toast.push({ message: 'b' });
+		toast.pause(hovered, 'hover');
+		toast.pause(focused, 'focus');
+		vi.advanceTimersByTime(TOAST_DURATION_MS * 5);
+		expect(toast.items.map((t) => t.id)).toEqual([hovered, focused]);
+	});
+
+	it('goes after resume, with the time it had left', () => {
+		const id = toast.push({ message: 'a' });
+		vi.advanceTimersByTime(4000);
+		toast.pause(id, 'hover');
+		vi.advanceTimersByTime(60_000);
+		toast.resume(id, 'hover');
+		vi.advanceTimersByTime(TOAST_DURATION_MS - 4000 - 1);
+		expect(toast.items).toHaveLength(1);
+		vi.advanceTimersByTime(1);
+		expect(toast.items).toHaveLength(0);
+	});
+
+	it('waits for hover and focus both to let go', () => {
+		const id = toast.push({ message: 'a' });
+		toast.pause(id, 'hover');
+		toast.pause(id, 'focus');
+		toast.resume(id, 'hover');
+		vi.advanceTimersByTime(TOAST_DURATION_MS * 2);
+		expect(toast.items).toHaveLength(1);
+		toast.resume(id, 'focus');
+		vi.advanceTimersByTime(TOAST_DURATION_MS);
+		expect(toast.items).toHaveLength(0);
+	});
+
+	it('clears its timer on a manual dismiss, on clear and when the cap drops it', () => {
+		const id = toast.push({ message: 'a' });
+		toast.dismiss(id);
+		toast.push({ message: 'b' });
+		toast.clear();
+		for (let i = 0; i < MAX_TOASTS + 2; i++) toast.push({ message: `m${i}` });
+		expect(vi.getTimerCount()).toBe(MAX_TOASTS);
+		toast.clear();
+		expect(vi.getTimerCount()).toBe(0);
 	});
 });

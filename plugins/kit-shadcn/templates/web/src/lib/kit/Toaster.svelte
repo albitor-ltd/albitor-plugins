@@ -1,6 +1,7 @@
 <!-- A starting point, then yours: render once, near the root. Messages come from
-     toast.push(). Nothing disappears on a timer, so nobody is cut off mid-read (WCAG 2.2.1); each
-     toast has a dismiss button. Both live regions are always in the page, because a region
+     toast.push(). A toast goes after 10 seconds (TOAST_DURATION_MS), but the timer stops while the
+     pointer is over it or focus is inside it, so nobody is cut off mid-read (WCAG 2.2.1, 2.2.2);
+     each toast also has a dismiss button. Both live regions are always in the page, because a region
      inserted together with its message is often not announced. -->
 <script lang="ts">
 	import { toast } from './toast.svelte';
@@ -12,7 +13,13 @@
 <div class="toaster">
 	<div role="status">
 		{#each polite as t (t.id)}
-			<p class={t.tone}>
+			<p
+				class={t.tone}
+				onmouseenter={() => toast.pause(t.id, 'hover')}
+				onmouseleave={() => toast.resume(t.id, 'hover')}
+				onfocusin={() => toast.pause(t.id, 'focus')}
+				onfocusout={() => toast.resume(t.id, 'focus')}
+			>
 				<span>{t.message}</span>
 				<button type="button" onclick={() => toast.dismiss(t.id)}>
 					Dismiss<span class="sr">: {t.message}</span>
@@ -22,7 +29,13 @@
 	</div>
 	<div role="alert">
 		{#each urgent as t (t.id)}
-			<p class={t.tone}>
+			<p
+				class={t.tone}
+				onmouseenter={() => toast.pause(t.id, 'hover')}
+				onmouseleave={() => toast.resume(t.id, 'hover')}
+				onfocusin={() => toast.pause(t.id, 'focus')}
+				onfocusout={() => toast.resume(t.id, 'focus')}
+			>
 				<span>{t.message}</span>
 				<button type="button" onclick={() => toast.dismiss(t.id)}>
 					Dismiss<span class="sr">: {t.message}</span>

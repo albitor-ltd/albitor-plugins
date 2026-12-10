@@ -51,7 +51,7 @@ snippet that starts the first one. Fetch in `+page.ts` with the API client and h
 ## Errors and loading
 
 Show a loading state in the place the content will appear, and an error with a retry `Button`
-there too, not only a toast: a toast is gone once dismissed.
+there too, not only a toast: a toast is gone once dismissed and after 10 seconds.
 
 ## Navigation on a phone
 

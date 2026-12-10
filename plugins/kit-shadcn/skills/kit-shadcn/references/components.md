@@ -15,7 +15,7 @@ https://www.shadcn-svelte.com/docs/components for the shadcn-svelte designs to c
 | `Field` | `label`, `value` (bindable), `hint?`, `error?`, `multiline?`, `rows?`, any `<input>` attribute | Generates its own id; `error` sets `aria-invalid` |
 | `Table` | `caption`, `columns: {key, label, priority?}[]`, `rows`, `narrow?` (`scroll`, `stacked`, `priority`), `emptyTitle?`, `emptyDescription?` | The first column is the row header. Empty rows render an `EmptyState`. `narrow` applies under 40rem of table width; see SKILL.md "Tables on a phone" |
 | `Dialog` | `open` (bindable), `title`, `description`, `children?`, `actions?` | Bits UI `Dialog`; adds a Close button |
-| `Toaster`, `toast` | `toast.push({ message, tone? })`, `dismiss(id)`, `clear()` | At most 5 shown, message 1 to 500 characters, no auto-dismiss |
+| `Toaster`, `toast` | `toast.push({ message, tone? })`, `dismiss(id)`, `clear()` | At most 5 shown, message 1 to 500 characters, auto-dismiss after 10 s (paused while hovered or focused) |
 | `EmptyState` | `title`, `description?`, `level?` (2 to 4), `icon?`, `art?` (snippet), `action?` | Say why it is empty and what to do. No box: pass the look's `EmptyArt` as `art` (or an `icon`) for a first-run screen |
 | `Icon` | `icon` (a Lucide component), `label?`, `size?` | `aria-hidden` unless `label` is set. Import icons from `@lucide/svelte/icons/<name>`, never the barrel |
 | `Card` | `title?`, `level?` (2 to 4), `tone?` (`default`, `second`), `actions?`, `children` | With a title, a `group` named by its heading (not a landmark); elevation, border and radius from the look |
