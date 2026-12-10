@@ -24,6 +24,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ### Added
 
+- `test-playwright` `0.13.0`, `api-go` `0.15.1` (Refs albitor-ltd/albitor#5717 item 6; tags follow the
+  merge). A guessed supplier input the supplier has no record for now skips (unverified) even
+  though the app answers it with a 404. api-go documents that answer: a route answers
+  `supplier.NoRecordBody()`, 404 with JSON `{"error": "...", "code": "supplier_no_record"}`.
+  `skipIfGuessedInputUnanswered` takes `code` beside `status`: a 404 skips only with `noRecord` and
+  that code (`SUPPLIER_NO_RECORD_CODE`); a bare 404 (a missing route), 401 and 403 still fail.
+  Skill, journeys README and helper comments updated.
 - `test-playwright` `0.12.0` (Refs albitor-ltd/albitor#5697, stream #5621; tag follows the merge).
   Every supplier-seeded step goes through `supplierTestInputWithKind` plus
   `skipIfGuessedInputUnanswered`: the journeys README and skill now lead with the kind-aware form

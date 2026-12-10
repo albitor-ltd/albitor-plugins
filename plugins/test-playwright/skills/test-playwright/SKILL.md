@@ -70,8 +70,11 @@ test("browse the claims", async ({ page, fixtureScope }) => {
   take the value from plain `supplierTestInput` and hard-assert a 200 or a result on the answer, which
   fails the walk when a guessed input gets no record. `verified` (a value confirmed live) is held
   like `documented`. `error` means a supplier server or availability failure only: a
-  rejected credential (401/403) or a 404 on the app's own route is a real wiring fault, pass its
-  `status` and it fails. A
+  rejected credential (401/403) or a bare 404 on the app's own route is a real wiring fault, pass
+  its `status` and it fails. The app's own documented no-record answer (api-go: 404 with JSON
+  `{"code": "supplier_no_record"}`) is the one 404 that skips: pass `noRecord: true`, `status: 404`
+  and `code` read from that body (capture the response with `page.waitForResponse`); any other 404
+  fails. A
   documented input that fails is a real failure: do not skip it. This is not an either-branch
   pass: a skip is never green, and it applies only to a guessed input, never to a controlled one.
 - **Seed through the app's API with `fixtureScope`**, which deletes exactly what the test created

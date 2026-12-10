@@ -112,3 +112,14 @@ func (c *Client) Get(ctx context.Context, reference string) (Lookup, error) {
 
 // ErrNotFound is the supplier's own "no such record", which is an answer, not a fault.
 var ErrNotFound = errors.New("supplier has no such record")
+
+// NoRecordCode is the "code" an app route puts in the JSON body of its own 404 when the supplier
+// answered ErrNotFound: {"error": "...", "code": "supplier_no_record"}. The journey tests read it
+// to tell the supplier's "no record" from a route that is not there (a bare 404, which is a fault).
+const NoRecordCode = "supplier_no_record"
+
+// NoRecordBody is that 404 body. A route does
+// `apikit.WriteJSON(w, http.StatusNotFound, supplier.NoRecordBody())` when `errors.Is(err, ErrNotFound)`.
+func NoRecordBody() map[string]string {
+	return map[string]string{"error": "the supplier has no record for that reference", "code": NoRecordCode}
+}
