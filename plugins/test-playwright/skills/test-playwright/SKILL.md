@@ -64,7 +64,8 @@ test("browse the claims", async ({ page, fixtureScope }) => {
   `supplierTestInputWithKind(serviceId, fallback)` returns `{input, kind}` (absent kind is
   `guessed`; the journey's own fallback is `documented`). A guessed input the live supplier answers
   with no record or an error says nothing about the app: right after that step call
-  `skipIfGuessedInputUnanswered(test.skip, serviceId, input, {noRecord, error, status})`, which skips the
+  `skipIfGuessedInputUnanswered(test.skip, serviceId, input, {noRecord, error, status, code})`,
+  with `status` and `code` read from the same response as the screen's answer, which skips the
   test with a reason naming the supplier, so the walk records the journey as unverified (never a
   pass, never an app failure). Every step seeded by a supplier input goes through this pair: never
   take the value from plain `supplierTestInput` and hard-assert a 200 or a result on the answer, which

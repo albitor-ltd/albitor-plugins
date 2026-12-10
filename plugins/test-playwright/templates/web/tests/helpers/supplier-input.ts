@@ -67,8 +67,8 @@ export type SupplierAnswer = { noRecord?: boolean; error?: boolean; status?: num
 // guessed and the supplier found no record or errored, the test is skipped with a reason naming
 // the supplier: the platform's walk then records the journey as unverified, never a pass and
 // never an app failure. A documented input (or the journey's own fixture), an auth rejection
-// (401/403) and a 404 that does not carry the no-record code are left to fail. Returns true when it skipped; the caller passes `test.skip` so
-// this helper imports nothing.
+// (401/403) and a 404 that does not carry the no-record code are left to fail. Returns true when
+// it skipped; the caller passes `test.skip` so this helper imports nothing.
 export function skipIfGuessedInputUnanswered(
 	skip: (condition: boolean, reason: string) => void,
 	serviceId: string,
