@@ -1,7 +1,7 @@
 // Starting point (test-playwright). Run with `npm run unit` from web/tests.
 import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
-import { skipIfGuessedInputUnanswered, supplierTestInput, supplierTestInputWithKind } from "../helpers/supplier-input.ts";
+import { SUPPLIER_NO_RECORD_CODE, skipIfGuessedInputUnanswered, supplierTestInput, supplierTestInputWithKind } from "../helpers/supplier-input.ts";
 
 const KEY = "ALBITOR_JOURNEY_SUPPLIER_INPUTS";
 afterEach(() => {
@@ -41,10 +41,25 @@ describe("supplierTestInputWithKind", () => {
 		assert.deepEqual(supplierTestInputWithKind("c", "F"), { input: "3", kind: "guessed" });
 		assert.deepEqual(supplierTestInputWithKind("d", "F"), { input: "4", kind: "guessed" });
 	});
-	it("never skips a route 404", () => {
+	it("never skips a route 404, with or without a wrong code", () => {
+		for (const answer of [
+			{ noRecord: true, status: 404 },
+			{ noRecord: true, status: 404, code: "not_found" },
+			{ error: true, status: 404, code: SUPPLIER_NO_RECORD_CODE },
+		]) {
+			let skipped = false;
+			skipIfGuessedInputUnanswered(() => { skipped = true; }, "v", { kind: "guessed" }, answer);
+			assert.equal(skipped, false, JSON.stringify(answer));
+		}
+	});
+	it("skips the app's documented no-record 404 for a guessed input only", () => {
+		const answer = { noRecord: true, status: 404, code: SUPPLIER_NO_RECORD_CODE };
 		let skipped = false;
-		skipIfGuessedInputUnanswered(() => { skipped = true; }, "v", { kind: "guessed" }, { noRecord: true, status: 404 });
-		assert.equal(skipped, false);
+		assert.equal(skipIfGuessedInputUnanswered(() => { skipped = true; }, "v", { kind: "guessed" }, answer), true);
+		assert.equal(skipped, true);
+		for (const kind of ["documented", "verified"] as const) {
+			assert.equal(skipIfGuessedInputUnanswered(() => { throw new Error("skipped"); }, "v", { kind }, answer), false);
+		}
 	});
 	it("keeps a verified kind, which never skips", () => {
 		process.env[KEY] = JSON.stringify({ v: { input: "5", kind: "verified" } });

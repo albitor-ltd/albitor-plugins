@@ -64,14 +64,18 @@ test("browse the claims", async ({ page, fixtureScope }) => {
   `supplierTestInputWithKind(serviceId, fallback)` returns `{input, kind}` (absent kind is
   `guessed`; the journey's own fallback is `documented`). A guessed input the live supplier answers
   with no record or an error says nothing about the app: right after that step call
-  `skipIfGuessedInputUnanswered(test.skip, serviceId, input, {noRecord, error, status})`, which skips the
+  `skipIfGuessedInputUnanswered(test.skip, serviceId, input, {noRecord, error, status, code})`,
+  with `status` and `code` read from the same response as the screen's answer, which skips the
   test with a reason naming the supplier, so the walk records the journey as unverified (never a
   pass, never an app failure). Every step seeded by a supplier input goes through this pair: never
   take the value from plain `supplierTestInput` and hard-assert a 200 or a result on the answer, which
   fails the walk when a guessed input gets no record. `verified` (a value confirmed live) is held
   like `documented`. `error` means a supplier server or availability failure only: a
-  rejected credential (401/403) or a 404 on the app's own route is a real wiring fault, pass its
-  `status` and it fails. A
+  rejected credential (401/403) or a bare 404 on the app's own route is a real wiring fault, pass
+  its `status` and it fails. The app's own documented no-record answer (api-go: 404 with JSON
+  `{"code": "supplier_no_record"}`) is the one 404 that skips: pass `noRecord: true`, `status: 404`
+  and `code` read from that body (capture the response with `page.waitForResponse`); any other 404
+  fails. A
   documented input that fails is a real failure: do not skip it. This is not an either-branch
   pass: a skip is never green, and it applies only to a guessed input, never to a controlled one.
 - **Seed through the app's API with `fixtureScope`**, which deletes exactly what the test created

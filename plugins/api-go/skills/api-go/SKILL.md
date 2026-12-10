@@ -523,6 +523,11 @@ Worked example in `examples/api/internal/supplier/` (copy to the same path; stan
   returns a `Record` with `Sample: true`, shown as a sample in the UI); with the credential it calls
   the live supplier. A route never answers 503 "not configured" locally: the verify run's
   routes-configured probe fails any route that does. Deployed, a missing base URL still fails clearly.
+- **The supplier's "no record" is one documented 404.** When the supplier answers `ErrNotFound`, the
+  route answers 404 with `supplier.NoRecordBody()`: `{"error": "...", "code": "supplier_no_record"}`.
+  Never a bare 404, never 200 with an empty body: the journey tests (test-playwright's
+  `skipIfGuessedInputUnanswered`) read `code` to record a guessed input with no record as unverified,
+  and fail any other 404 as a missing route.
 - **Fixtures are honest.** A local fixture for the supplier's answer is the supplier's documented
   response, field for field, and nothing else: no field added to make a test or a screen pass. If
   the app needs a value the documented response lacks, report that gap; do not invent the field.
