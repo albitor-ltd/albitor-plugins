@@ -284,8 +284,8 @@
         "source": "git-subdir",
         "url": "albitor-ltd/albitor-plugins",
         "path": "plugins/kit-shadcn",
-        "ref": "kit-shadcn/v0.19.0",
-        "sha": "ddbb23854c5288c9141d000f2b8f63804a8dcb20"
+        "ref": "kit-shadcn/v0.20.0",
+        "sha": "3c3743445547d6b64e0bfb3342cd0caa7ddec7ea"
       },
       "description": "The component-kit plugin for Svelte: the styled shell pieces (app shell, nav, forms, tables, dialogs, toasts, empty states) in the shadcn style on Bits UI, themed by one set of colour tokens that pass WCAG 2.2 AA contrast in light and dark.",
       "category": "development",
@@ -371,8 +371,8 @@
         "source": "git-subdir",
         "url": "albitor-ltd/albitor-plugins",
         "path": "plugins/kit-carbon",
-        "ref": "kit-carbon/v0.14.0",
-        "sha": "ddbb23854c5288c9141d000f2b8f63804a8dcb20"
+        "ref": "kit-carbon/v0.15.0",
+        "sha": "3c3743445547d6b64e0bfb3342cd0caa7ddec7ea"
       },
       "description": "The component-kit plugin for Svelte in the IBM Carbon style: the styled shell pieces (UI shell with side nav, forms, tables, dialogs, toasts, empty states) on carbon-components-svelte, in Carbon's white and Gray 100 themes, which pass WCAG 2.2 AA contrast. Carbon is not themeable by a visual-language plugin.",
       "category": "development",
