@@ -178,8 +178,8 @@
         "source": "git-subdir",
         "url": "albitor-ltd/albitor-plugins",
         "path": "plugins/api-go",
-        "ref": "api-go/v0.15.0",
-        "sha": "89ac1722a22574d06d212d979a3d6e75102af844"
+        "ref": "api-go/v0.15.1",
+        "sha": "10af129166edf8ef7bc13983308baea1c3a3f01b"
       },
       "description": "The api-runtime plugin: a Go HTTP server skeleton with request logging and correlation ids, a middleware chain, routes and paging, a health route, an OpenAPI contract and the local test issuer, behind the api.middleware and api.routes slots.",
       "category": "development",
@@ -200,8 +200,8 @@
         "source": "git-subdir",
         "url": "albitor-ltd/albitor-plugins",
         "path": "plugins/test-playwright",
-        "ref": "test-playwright/v0.12.0",
-        "sha": "fd598a755f9d289b9b5dc120a3ad942d35db0001"
+        "ref": "test-playwright/v0.13.0",
+        "sha": "10af129166edf8ef7bc13983308baea1c3a3f01b"
       },
       "description": "The test-harness plugin: a Playwright journey harness with a watched browser context, one sign-in for the suite and local test identities, fixtures that clean up after themselves, an axe WCAG 2.2 A/AA audit, and a read-only CI workflow.",
       "category": "development",
