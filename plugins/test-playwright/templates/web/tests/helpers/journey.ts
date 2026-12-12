@@ -1,9 +1,11 @@
 // Starting point (test-playwright).
 import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { randomUUID } from "node:crypto";
 import { test as base, type BrowserContext, type Page } from "@playwright/test";
 import { expectNoA11yViolations, type A11yOptions } from "./a11y";
-import { authHeader, localIssuerRunning, signInAs } from "./local-auth";
+import { FIXTURE_SCOPE_HEADER } from "./fixture-scope";
+import { attachAuth, authHeader, localIssuerRunning, signInAs } from "./local-auth";
 import { onApp, titleProblem } from "./screen-rules";
 import { pageSourceTextProblem } from "./source-text";
 import { budgetApiReads, budgetProblem, budgetStatsOf, type ScreenBudget } from "./throttle";
@@ -428,15 +430,37 @@ async function judgeScreen(page: Page, problems: string[], origin: string): Prom
 // first lets a report already on its way arrive.
 type JourneyFixtures = {
   appAuthHeaders: Record<string, string>;
+  // This test's walk scope (a UUID), sent as X-Fixture-Scope on every call it makes to the app, from
+  // the browser and from `request`. See FIXTURE_SCOPE_HEADER.
+  walkScope: string;
 };
 
 export const test = base.extend<JourneyFixtures>({
+  walkScope: async ({}, use) => {
+    await use(randomUUID());
+  },
+  // The `request` fixture, carrying the walk's scope on a deployed run, so a spec's direct API calls
+  // (the kit's seed helpers included) are tagged like the fixtureScope's own. It is the built-in
+  // fixture's context with one more header; it only ever goes to the app.
+  request: async ({ playwright, baseURL, storageState, extraHTTPHeaders, walkScope }, use) => {
+    const deployed = Boolean(process.env.ALBITOR_JOURNEY_BASE_URL);
+    const context = await playwright.request.newContext({
+      baseURL,
+      storageState,
+      extraHTTPHeaders: deployed ? { ...extraHTTPHeaders, [FIXTURE_SCOPE_HEADER]: walkScope } : extraHTTPHeaders,
+    });
+    await use(context);
+    await context.dispose();
+  },
   // Ordinary journeys run as the fixed local alice identity when the local
   // issuer exists. Deployed runs keep the demo session loaded by Playwright.
   // Sign-in and signed-out specs import @playwright/test directly instead.
-  appAuthHeaders: [async ({ context, request }, use) => {
+  appAuthHeaders: [async ({ context, request, walkScope }, use) => {
     if (!(await localIssuerRunning(request))) {
-      await use({});
+      // A deployed walk: the browser's own calls to the app carry the walk's scope too.
+      await attachAuth(context, { [FIXTURE_SCOPE_HEADER]: walkScope }, appOrigin());
+      await use({ [FIXTURE_SCOPE_HEADER]: walkScope });
+      await context.unrouteAll({ behavior: "ignoreErrors" });
       return;
     }
     const tokens = await signInAs(context, request, "alice", appOrigin());

@@ -10,7 +10,6 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
-	"slices"
 	"strings"
 	"time"
 
@@ -325,7 +324,7 @@ func (a *hostedAuth) authenticate(w http.ResponseWriter, r *http.Request, logger
 	}
 	switch {
 	case err == nil:
-		return identity.Identity{Sub: claims.Sub, Email: claims.Email, Groups: claims.Groups}, true
+		return identity.Identity{Sub: claims.Sub, Email: claims.Email, EmailVerified: true, Groups: claims.Groups}, true
 	case errors.Is(err, errVerifierUnavailable):
 		logger.ErrorContext(r.Context(), "could not check a sign-in token",
 			slog.String("correlation_id", apikit.CorrelationIDFromContext(r.Context())),
@@ -358,21 +357,6 @@ var (
 	errEmailUnverified = errors.New("email address is not verified")
 )
 
-// platformSeededDomains are the domains of the accounts the platform seeds into every pool (the
-// verifier and the demo account). They are .invalid (RFC 2606), so no real person can hold one, and
-// SIGNUP_DOMAINS never locks them out: journeys and the published service's demo sign-in need them.
-var platformSeededDomains = []string{"albitor-verify.invalid", "albitor-demo.invalid"}
-
-// platformSeededEmail reports whether an already lower-cased address is on a platform-seeded
-// domain. Only the part after the last @ counts, so lookalikes and extra @ parts do not match.
-func platformSeededEmail(email string) bool {
-	at := strings.LastIndex(email, "@")
-	if at < 1 {
-		return false
-	}
-	return slices.Contains(platformSeededDomains, email[at+1:])
-}
-
 // acceptIDToken is the one rule for who may hold a session, applied to every ID token the API
 // takes: at the callback, on a refresh, and on each request. It must be an ID token, for an address
 // that Cognito has verified, which SIGNUP_DOMAINS allows (the platform-seeded domains always pass
@@ -386,7 +370,7 @@ func (a *hostedAuth) acceptIDToken(c jwtClaims) error {
 	if email == "" || !bool(c.EmailVerified) {
 		return errEmailUnverified
 	}
-	if !platformSeededEmail(email) && !signupAllowed(a.domains, email) {
+	if !identity.PlatformEmail(email) && !signupAllowed(a.domains, email) {
 		return errEmailNotAllowed
 	}
 	return nil

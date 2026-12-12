@@ -11,7 +11,17 @@ const RETRY_STATUSES = new Set([429, 503]);
 const DEFAULT_RETRY = { retries: 3, baseDelayMs: 250, maxDelayMs: 5_000 };
 const DEFAULT_CONCURRENCY = 4;
 
+// The header that names a walk. The deployed app's data store believes it only from the platform's
+// own verifier and demo accounts (never from anyone else), tags every record written under it with
+// the scope and an expiry, and hides those records from every other caller: a preview or verify
+// walk therefore leaves nothing a real user can see, and the table's TTL deletes the rows. It is
+// ignored by a local run (in-process memory, gone with the process).
+export const FIXTURE_SCOPE_HEADER = "X-Fixture-Scope";
+
 export type FixtureScopeOptions = {
+	// The walk's scope: a UUID, the one id every request of this test carries (the journey fixture's
+	// `walkScope`). Absent, the scope mints its own.
+	namespace?: string;
 	retries?: number;
 	baseDelayMs?: number;
 	maxDelayMs?: number;
@@ -23,7 +33,7 @@ export type FixtureScopeOptions = {
 // deletes only exact records created through the authenticated API. Never adopt ids from a list
 // response.
 export class FixtureScope {
-	readonly namespace = randomUUID();
+	readonly namespace: string;
 	private readonly owned = new Set<string>();
 	private sequence = 0;
 	// Records the server may hold but this scope cannot name, so cannot delete.
@@ -37,7 +47,10 @@ export class FixtureScope {
 
 	constructor(request: APIRequestContext, headers: Record<string, string> = {}, options: FixtureScopeOptions = {}) {
 		this.request = request;
-		this.headers = headers;
+		this.namespace = options.namespace ?? randomUUID();
+		// Every call of this scope names the walk, so the records it creates are tagged and its
+		// reads see them. An explicit header of the caller's wins.
+		this.headers = { [FIXTURE_SCOPE_HEADER]: this.namespace, ...headers };
 		this.retry = {
 			retries: options.retries ?? DEFAULT_RETRY.retries,
 			baseDelayMs: options.baseDelayMs ?? DEFAULT_RETRY.baseDelayMs,

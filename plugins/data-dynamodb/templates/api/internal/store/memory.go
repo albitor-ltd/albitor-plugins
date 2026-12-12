@@ -5,6 +5,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"time"
 
 	"webapp/internal/apikit"
 )
@@ -36,7 +37,7 @@ func (m *Memory) Get(ctx context.Context, pk, sk string) (Record, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	r, ok := m.rows[pk][sk]
-	if !ok {
+	if !ok || !visible(r, apikit.FixtureScope(ctx)) {
 		return Record{}, ErrNotFound
 	}
 	return clone(r), nil
@@ -54,6 +55,10 @@ func (m *Memory) Create(ctx context.Context, r Record) (Record, error) {
 	defer m.mu.Unlock()
 	if _, ok := m.rows[r.PK][r.SK]; ok {
 		return Record{}, ErrExists
+	}
+	r.Scope, r.ExpiresAt = "", 0
+	if scope := apikit.FixtureScope(ctx); scope != "" {
+		r.Scope, r.ExpiresAt = scope, time.Now().Add(FixtureTTL).Unix()
 	}
 	return m.put(r, 1), nil
 }
@@ -73,11 +78,13 @@ func (m *Memory) Replace(ctx context.Context, r Record, expectedRev int64) (Reco
 	defer m.mu.Unlock()
 	cur, ok := m.rows[r.PK][r.SK]
 	switch {
-	case !ok:
+	case !ok || !visible(cur, apikit.FixtureScope(ctx)):
 		return Record{}, ErrNotFound
 	case cur.Rev != expectedRev:
 		return Record{}, ErrConflict
 	}
+	// The scope belongs to the stored row: a replace keeps it whatever r carries.
+	r.Scope, r.ExpiresAt = cur.Scope, cur.ExpiresAt
 	return m.put(r, expectedRev+1), nil
 }
 
@@ -105,6 +112,10 @@ func (m *Memory) Delete(ctx context.Context, pk, sk string, expectedRev int64) e
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	cur, ok := m.rows[pk][sk]
+	if ok && !visible(cur, apikit.FixtureScope(ctx)) {
+		// Another scope's record is absent to this caller.
+		ok = false
+	}
 	if expectedRev > 0 {
 		switch {
 		case !ok:
@@ -136,10 +147,11 @@ func (m *Memory) Query(ctx context.Context, q Query) (apikit.Page[Record], error
 		return empty, err
 	}
 
+	scope := apikit.FixtureScope(ctx)
 	m.mu.Lock()
 	var keys []string
-	for sk := range m.rows[q.PK] {
-		if strings.HasPrefix(sk, q.SKPrefix) {
+	for sk, row := range m.rows[q.PK] {
+		if strings.HasPrefix(sk, q.SKPrefix) && visible(row, scope) {
 			keys = append(keys, sk)
 		}
 	}

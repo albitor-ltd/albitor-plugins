@@ -54,3 +54,34 @@ func TestInGroup(t *testing.T) {
 		t.Fatalf("InGroup on %v", id.Groups)
 	}
 }
+
+func TestPlatformAccount(t *testing.T) {
+	type tc struct {
+		email    string
+		verified bool
+		groups   []string
+		want     bool
+	}
+	seeded := []string{PlatformSeededGroup}
+	for name, c := range map[string]tc{
+		"verifier":                     {"verifier@albitor-verify.invalid", true, seeded, true},
+		"demo":                         {"demo@albitor-demo.invalid", true, seeded, true},
+		"role, mixed case":             {"Staff@Albitor-Role.invalid", true, []string{"staff", PlatformSeededGroup}, true},
+		"padded":                       {" demo@albitor-demo.invalid ", true, seeded, true},
+		"unverified email":             {"demo@albitor-demo.invalid", false, seeded, false},
+		"platform domain, no group":    {"demo@albitor-demo.invalid", true, nil, false},
+		"platform domain, other group": {"demo@albitor-demo.invalid", true, []string{"staff"}, false},
+		"group, ordinary address":      {"alice@example.com", true, seeded, false},
+		"lookalike domain":             {"x@albitor-demo.invalid.example.com", true, seeded, false},
+		"domain as local part":         {"albitor-demo.invalid@example.com", true, seeded, false},
+		"extra @":                      {"x@evil.com@albitor-demo.invalid-not", true, seeded, false},
+		"no local part":                {"@albitor-demo.invalid", true, seeded, false},
+		"empty":                        {"", true, seeded, false},
+		"trailing dot":                 {"verifier@albitor-verify.invalid.attacker.", true, seeded, false},
+	} {
+		id := Identity{Sub: "s", Email: c.email, EmailVerified: c.verified, Groups: c.groups}
+		if got := id.PlatformAccount(); got != c.want {
+			t.Errorf("%s: PlatformAccount() = %v, want %v", name, got, c.want)
+		}
+	}
+}

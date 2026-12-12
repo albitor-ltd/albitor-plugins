@@ -1,7 +1,7 @@
 // Starting point (test-playwright). Run with `npm run unit` from web/tests.
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { FixtureScope } from "../helpers/fixture-scope.ts";
+import { FIXTURE_SCOPE_HEADER, FixtureScope } from "../helpers/fixture-scope.ts";
 
 type Call = { method: string; path: string; headers?: Record<string, string> };
 
@@ -58,6 +58,25 @@ describe("FixtureScope", () => {
 			});
 			await assert.rejects(new FixtureScope(request).create("/api/items", {}), /no usable id/);
 		}
+	});
+
+	it("names the walk on every call, and takes the journey fixture's scope as its namespace", async () => {
+		const { request, calls } = fake();
+		const walk = "0f8fad5b-d9cb-469f-a165-70867728950e";
+		const scope = new FixtureScope(request, { Authorization: "Bearer t" }, { namespace: walk });
+		assert.equal(scope.namespace, walk);
+		await scope.create("/api/items", {});
+		await scope.cleanup();
+		assert.ok(calls.length >= 2);
+		for (const call of calls) {
+			assert.equal(call.headers?.[FIXTURE_SCOPE_HEADER], walk, `${call.method} ${call.path}`);
+			assert.equal(call.headers?.Authorization, "Bearer t");
+		}
+		// A scope with no namespace mints one, and still names it.
+		const own = fake();
+		const minted = new FixtureScope(own.request);
+		await minted.create("/api/items", {});
+		assert.match(own.calls[0].headers?.[FIXTURE_SCOPE_HEADER] ?? "", /^[0-9a-f-]{36}$/);
 	});
 
 	it("deletes only what it created, children before parents", async () => {

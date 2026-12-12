@@ -496,3 +496,54 @@ func TestAPoolRefusesTheLocalIssuersTokens(t *testing.T) {
 		t.Fatalf("the pool's own token = %d, want 200", rec.Code)
 	}
 }
+
+func TestFixtureScopeIsBelievedOnlyFromAPlatformAccount(t *testing.T) {
+	f, srv := newFakeCognito(t)
+	setup := signIn{auth: &cognitoAuth{
+		clientID: testClientID,
+		endpoint: srv.URL + "/",
+		client:   srv.Client(),
+		verifier: newCognitoVerifier(f.issuer, testClientID, f.issuer+"/.well-known/jwks.json", srv.Client()),
+	}}
+	mux := http.NewServeMux()
+	mux.HandleFunc("/api/scope", func(w http.ResponseWriter, r *http.Request) {
+		apikit.WriteJSON(w, http.StatusOK, map[string]string{"scope": apikit.FixtureScope(r.Context())})
+	})
+	h := newIdentityGate(mux, setup, identityTestLogger())
+	const scope = "0f8fad5b-d9cb-469f-a165-70867728950e"
+	seeded := []string{identity.PlatformSeededGroup}
+	for name, tc := range map[string]struct {
+		email, header, want string
+		verified            bool
+		groups              []string
+	}{
+		"the verifier's walk":                 {"verifier@albitor-verify.invalid", scope, scope, true, seeded},
+		"the demo account's walk":             {"demo@albitor-demo.invalid", scope, scope, true, seeded},
+		"a role account's walk":               {"admin@albitor-role.invalid", scope, scope, true, []string{"admin", identity.PlatformSeededGroup}},
+		"an ordinary person":                  {"alice@example.com", scope, "", true, nil},
+		"a lookalike domain":                  {"x@albitor-demo.invalid.example.com", scope, "", true, seeded},
+		"a platform account, no id":           {"verifier@albitor-verify.invalid", "", "", true, seeded},
+		"a platform account, junk":            {"verifier@albitor-verify.invalid", "not-a-uuid", "", true, seeded},
+		"a self-edited platform address":      {"demo@albitor-demo.invalid", scope, "", false, nil},
+		"unverified, even in the group":       {"demo@albitor-demo.invalid", scope, "", false, seeded},
+		"a platform domain without the group": {"demo@albitor-demo.invalid", scope, "", true, nil},
+		"a platform domain, another group":    {"demo@albitor-demo.invalid", scope, "", true, []string{"staff"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			claims := map[string]any{"email": tc.email, "email_verified": tc.verified}
+			if tc.groups != nil {
+				claims["cognito:groups"] = tc.groups
+			}
+			tok := f.token("user-a", claims)
+			rec := authDo(t, h, http.MethodGet, "/api/scope", "", func(r *http.Request) {
+				withBearer(tok)(r)
+				if tc.header != "" {
+					r.Header.Set(apikit.FixtureScopeHeader, tc.header)
+				}
+			})
+			if got := authDecode(t, rec)["scope"]; rec.Code != http.StatusOK || got != tc.want {
+				t.Fatalf("scope = %v (HTTP %d), want %q", got, rec.Code, tc.want)
+			}
+		})
+	}
+}

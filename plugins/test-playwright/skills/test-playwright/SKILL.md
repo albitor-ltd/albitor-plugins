@@ -81,6 +81,12 @@ test("browse the claims", async ({ page, fixtureScope }) => {
 - **Seed through the app's API with `fixtureScope`**, which deletes exactly what the test created
   and fails the test if something is left behind. Never write to a database, never put records in
   the app's code, and never add a test-only route to the app (see "Seeding a deployed preview").
+- **A walk's data never reaches real users.** On a deployed app every call a journey test makes
+  carries `X-Fixture-Scope: <the test's walkScope>`: the browser's calls to the app, `request`, and
+  `fixtureScope`. The app's data store tags what that writes, hides it from everyone but the walk and
+  lets it expire in 24 hours, so a record the app can only retire (a room) leaves nothing behind.
+  Create records through `fixtureScope` or the test's `request`, not a context of your own. Keep
+  using `fixtureScope`'s cleanup too: it removes what it can at once.
 - **Seed bulk data with `fixtureScope.createMany(collection, items, { concurrency })` or in small
   bounded batches, never an unbounded `Promise.all` over `create`.** A hosted app's API stage takes
   50 requests a second (burst 100) and the app's own traffic shares that budget; compute is shared

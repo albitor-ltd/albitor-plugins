@@ -28,6 +28,10 @@ const (
 	// attrRev is the record's revision, the condition that keeps two writers
 	// from both applying against the same prior value.
 	attrRev = "rev"
+	// attrScope and attrExpires are set only on a record written under a platform
+	// walk's fixture scope. The table's TTL deletes the row after attrExpires.
+	attrScope   = "scope"
+	attrExpires = "expires_at"
 
 	// maxAttempts bounds one call, retries included.
 	maxAttempts = 4
@@ -144,12 +148,29 @@ func numAttr(n int64) attr  { s := strconv.FormatInt(n, 10); return attr{N: &s} 
 type item map[string]attr
 
 func rowItem(r Record, rev int64) item {
-	return item{
+	it := item{
 		attrPK:   strAttr(r.PK),
 		attrSK:   strAttr(r.SK),
 		attrData: strAttr(string(r.Data)),
 		attrRev:  numAttr(rev),
 	}
+	if r.Scope != "" {
+		it[attrScope] = strAttr(r.Scope)
+		it[attrExpires] = numAttr(r.ExpiresAt)
+	}
+	return it
+}
+
+// visibleCond is the condition or filter that admits the rows a caller under
+// scope may see: every ordinary row, and the caller's own walk's. It adds its
+// placeholders to names and values.
+func visibleCond(scope string, names map[string]string, values map[string]attr) string {
+	names["#scope"] = attrScope
+	if scope == "" {
+		return "attribute_not_exists(#scope)"
+	}
+	values[":scope"] = strAttr(scope)
+	return "(attribute_not_exists(#scope) OR #scope = :scope)"
 }
 
 func keyItem(pk, sk string) item {
@@ -180,6 +201,19 @@ func (it item) record() (Record, error) {
 		return Record{}, errMalformed
 	}
 	r.Rev = n
+	if scope, ok := it[attrScope]; ok {
+		if scope.S == nil || *scope.S == "" || !utf8.ValidString(*scope.S) {
+			return Record{}, errMalformed
+		}
+		r.Scope = *scope.S
+		exp, ok := it[attrExpires]
+		if !ok || exp.N == nil {
+			return Record{}, errMalformed
+		}
+		if r.ExpiresAt, err = strconv.ParseInt(*exp.N, 10, 64); err != nil {
+			return Record{}, errMalformed
+		}
+	}
 	return r, nil
 }
 
@@ -208,13 +242,24 @@ func (d *DynamoDB) Get(ctx context.Context, pk, sk string) (Record, error) {
 	if out.Item == nil {
 		return Record{}, ErrNotFound
 	}
-	return out.Item.record()
+	r, err := out.Item.record()
+	if err != nil {
+		return Record{}, err
+	}
+	if !visible(r, apikit.FixtureScope(ctx)) {
+		return Record{}, ErrNotFound
+	}
+	return r, nil
 }
 
 // Create implements Store.
 func (d *DynamoDB) Create(ctx context.Context, r Record) (Record, error) {
 	if err := checkWrite(r); err != nil {
 		return Record{}, err
+	}
+	r.Scope, r.ExpiresAt = "", 0
+	if scope := apikit.FixtureScope(ctx); scope != "" {
+		r.Scope, r.ExpiresAt = scope, d.now().Add(FixtureTTL).Unix()
 	}
 	err := d.call(ctx, "PutItem", map[string]any{
 		"TableName":                d.table,
@@ -240,21 +285,35 @@ func (d *DynamoDB) Replace(ctx context.Context, r Record, expectedRev int64) (Re
 	if err := checkRev(expectedRev, false); err != nil {
 		return Record{}, err
 	}
-	err := d.call(ctx, "PutItem", map[string]any{
+	// An update, not a put: the stored row's scope and expiry stay as they are
+	// whatever r carries, so a walk that edits a real record never tags it.
+	names := map[string]string{"#rev": attrRev, "#data": attrData}
+	values := map[string]attr{
+		":rev":  numAttr(expectedRev),
+		":next": numAttr(expectedRev + 1),
+		":data": strAttr(string(r.Data)),
+	}
+	admit := visibleCond(apikit.FixtureScope(ctx), names, values)
+	var out struct{ Attributes item }
+	err := d.call(ctx, "UpdateItem", map[string]any{
 		"TableName":                 d.table,
-		"Item":                      rowItem(r, expectedRev+1),
-		"ConditionExpression":       "#rev = :rev",
-		"ExpressionAttributeNames":  map[string]string{"#rev": attrRev},
-		"ExpressionAttributeValues": map[string]attr{":rev": numAttr(expectedRev)},
-	}, nil)
+		"Key":                       keyItem(r.PK, r.SK),
+		"UpdateExpression":          "SET #data = :data, #rev = :next",
+		"ConditionExpression":       "#rev = :rev AND " + admit,
+		"ExpressionAttributeNames":  names,
+		"ExpressionAttributeValues": values,
+		"ReturnValues":              "ALL_NEW",
+	}, &out)
 	if isType(err, "ConditionalCheckFailedException") {
 		return Record{}, d.whyRefused(ctx, r.PK, r.SK)
 	}
 	if err != nil {
 		return Record{}, fmt.Errorf("replace: %w", err)
 	}
-	r.Rev = expectedRev + 1
-	return clone(r), nil
+	if out.Attributes == nil {
+		return Record{}, errMalformed
+	}
+	return out.Attributes.record()
 }
 
 // Delete implements Store.
@@ -265,14 +324,29 @@ func (d *DynamoDB) Delete(ctx context.Context, pk, sk string, expectedRev int64)
 	if err := checkRev(expectedRev, true); err != nil {
 		return err
 	}
-	in := map[string]any{"TableName": d.table, "Key": keyItem(pk, sk)}
+	// A row under another walk's scope is absent to this caller, so it is not deleted.
+	names := map[string]string{}
+	values := map[string]attr{}
+	cond := visibleCond(apikit.FixtureScope(ctx), names, values)
 	if expectedRev > 0 {
-		in["ConditionExpression"] = "#rev = :rev"
-		in["ExpressionAttributeNames"] = map[string]string{"#rev": attrRev}
-		in["ExpressionAttributeValues"] = map[string]attr{":rev": numAttr(expectedRev)}
+		names["#rev"] = attrRev
+		values[":rev"] = numAttr(expectedRev)
+		cond = "#rev = :rev AND " + cond
+	}
+	in := map[string]any{
+		"TableName": d.table, "Key": keyItem(pk, sk),
+		"ConditionExpression":       cond,
+		"ExpressionAttributeNames":  names,
+		"ExpressionAttributeValues": values,
+	}
+	if len(values) == 0 {
+		delete(in, "ExpressionAttributeValues")
 	}
 	err := d.call(ctx, "DeleteItem", in, nil)
 	if isType(err, "ConditionalCheckFailedException") {
+		if expectedRev == 0 {
+			return nil // unconditional and idempotent: another scope's row is absent
+		}
 		return d.whyRefused(ctx, pk, sk)
 	}
 	if err != nil {
@@ -314,6 +388,8 @@ func (d *DynamoDB) Query(ctx context.Context, q Query) (apikit.Page[Record], err
 		values[":prefix"] = strAttr(q.SKPrefix)
 	}
 
+	filter := visibleCond(apikit.FixtureScope(ctx), names, values)
+
 	want := q.Limit + 1
 	var rows []Record
 	var start item
@@ -331,7 +407,8 @@ func (d *DynamoDB) Query(ctx context.Context, q Query) (apikit.Page[Record], err
 			"ExpressionAttributeValues": values,
 			"ScanIndexForward":          !q.Reverse,
 			"ConsistentRead":            true,
-			"Limit":                     want - len(rows),
+			"FilterExpression":          filter,
+			"Limit":                     readSize(want-len(rows), reads),
 		}
 		if start != nil {
 			in["ExclusiveStartKey"] = start
@@ -362,6 +439,16 @@ func (d *DynamoDB) Query(ctx context.Context, q Query) (apikit.Page[Record], err
 		rows = rows[:want]
 	}
 	return pageOf(q, rows), nil
+}
+
+// readSize is how many rows one Query read evaluates. DynamoDB applies Limit before the visibility
+// filter, so after the first read it looks further ahead: a long run of another walk's rows must
+// not use up maxQueryReads.
+func readSize(missing, reads int) int {
+	if reads == 0 {
+		return missing
+	}
+	return max(missing, 100)
 }
 
 // apiError is a DynamoDB error response. Only the exception type and status
