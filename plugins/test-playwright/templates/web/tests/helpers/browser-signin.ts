@@ -10,6 +10,7 @@ import {
   isForeignHost,
   isSignInRoute,
   sessionCookiePredicate,
+  withoutForeignCookies,
   withoutQuery,
 } from "./hosted-signin";
 
@@ -70,26 +71,39 @@ const HOSTED_SUBMIT = 'button[type="submit"]:visible, input[name="signInSubmitBu
 // expected to carry.
 const HOSTED_ERROR = '#loginErrorMessage:visible, .errorMessage-customizable:visible, [role="alert"]:visible';
 
-// whereSignInLands waits for /sign-in to settle: "in-app" once the email field is visible, whatever
-// the host (an apex to www, localhost to 127.0.0.1 or CloudFront to custom-domain redirect of the
-// app's own form is still the app's form); "hosted" only on another host AND with the Cognito
-// username field visible; "unknown" when neither happens within the window. Polled rather than raced
-// so nothing is left dangling.
+// whereSignInLands waits for /sign-in to settle and says where it landed. THE HOST DECIDES FIRST:
+// on another host than the app's, the page is the identity provider's, and only its own fields
+// (Cognito's username field) make it "hosted". Its username field is often labelled "Email", so
+// the label is never trusted there. On the app's own host, the visible email field makes it
+// "in-app". The one exception is an in-app form reached through a redirect to a sibling host (an
+// apex to www, localhost to 127.0.0.1, CloudFront to custom domain): another host, with the email
+// field and no Cognito username field. "unknown" when none happens within the window. Nothing is
+// decided before the page has gone idle, so a half-rendered hosted page is never read as in-app.
+// Polled rather than raced so nothing is left dangling.
 async function whereSignInLands(
   page: Page,
   base: string,
   emailField: Locator,
 ): Promise<"hosted" | "in-app" | "unknown"> {
   const deadline = Date.now() + SIGN_IN_LANDING_MS;
+  // Settle first: a hosted sign-in redirects after a client-side hop or two. Bounded, and a page
+  // that never goes idle (polling, websockets) is judged anyway.
+  await page.waitForLoadState("networkidle", { timeout: SIGN_IN_LANDING_MS / 2 }).catch(() => {});
+  const visible = (sel: string) => page.locator(sel).first().isVisible().catch(() => false);
   for (;;) {
-    const foreign = isForeignHost(base, page.url());
-    const visible = (sel: string) => page.locator(sel).first().isVisible().catch(() => false);
-    // The Cognito submit button on another host settles it: its username field may be labelled "Email".
-    if (foreign && (await visible(HOSTED_SUBMIT)) && (await visible(HOSTED_USERNAME))) {
-      return "hosted";
-    }
-    if (await emailField.first().isVisible().catch(() => false)) {
-      return "in-app";
+    const url = new URL(page.url(), base);
+    if (!isAuthPlumbing(url)) {
+      const hostedField = await visible(HOSTED_USERNAME);
+      if (isForeignHost(base, page.url())) {
+        if (hostedField) {
+          return "hosted";
+        }
+        if ((await page.locator("input[name=username]").count()) === 0 && (await emailField.first().isVisible().catch(() => false))) {
+          return "in-app";
+        }
+      } else if (await emailField.first().isVisible().catch(() => false)) {
+        return "in-app";
+      }
     }
     if (Date.now() >= deadline) {
       return "unknown";
@@ -97,7 +111,6 @@ async function whereSignInLands(
     await page.waitForTimeout(250);
   }
 }
-
 
 // fillSecret sets an input's value and tells the page, the way typing would: through the native
 // value setter (so a framework that wraps the property still sees it) and the input and change
@@ -233,6 +246,16 @@ export async function browserSignIn(
   shape: SignInShape = "any",
 ): Promise<BrowserState> {
   const { username, password, signInRoute } = creds;
+  // A SAVED STATE CAN CARRY THE IDENTITY PROVIDER'S COOKIES. Cognito then signs the browser in
+  // silently, /sign-in never shows a form, and the run reports a missing sign-in screen. The app's
+  // own cookies stay (the sign-in proves itself against the ones that were there before).
+  const context = page.context();
+  const held = await context.cookies();
+  const kept = withoutForeignCookies(held, new URL(base).hostname);
+  if (kept.length !== held.length) {
+    await context.clearCookies();
+    await context.addCookies(kept);
+  }
   await page.goto(signInRoute, { timeout: SIGN_IN_GOTO_MS });
   // Where the sign-in page actually is on the app (it may have redirected): signed in means leaving this.
   const emailField = page.getByLabel(EMAIL_LABEL);
@@ -263,15 +286,18 @@ export async function browserSignIn(
     // hide a missing or unlabelled screen behind a green suite.
     const hasPasswordField = (await page.locator('input[type="password"]').count()) > 0;
     const landedElsewhere = isForeignHost(base, page.url());
+    const finalURL = withoutQuery(page.url());
     throw new Error(
       landedElsewhere
-        ? `${routeLabel} landed on ${new URL(page.url()).host}, another host, with neither the app's sign-in form ` +
-            "nor the Cognito hosted sign-in fields: the Cognito hosted UI changed?"
+        ? `${routeLabel} landed on ${new URL(page.url()).host}, another host (final URL ${finalURL}), with neither the app's ` +
+            "sign-in form nor the Cognito hosted sign-in fields: the Cognito hosted UI changed?"
         : hasPasswordField
-        ? `${routeLabel} shows a password field but no field labelled "Email...": ` +
+        ? `${routeLabel} shows a password field but no field labelled "Email..." (final URL ${finalURL}): ` +
             'the sign-in screen must label its fields "Email...", "Password" and its button "Sign in"'
         : `a demo account password reached this run but ${routeLabel} shows no sign-in screen and ` +
-            "does not redirect to a hosted sign-in page: the app has a user pool, so it must have a way in",
+            "does not redirect to a hosted sign-in page: the app has a user pool, so it must have a way in " +
+            `(final URL ${finalURL}; the browser may also have been signed in without a form, by a session or ` +
+            "identity provider cookie that was already there)",
     );
   } else {
     await signInInApp(page, emailField, signInURL, username, password, routeLabel);

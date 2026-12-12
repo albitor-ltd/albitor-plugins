@@ -38,6 +38,15 @@ export function hasAppHostCookie(cookies: { domain?: string }[], appHostname: st
 	});
 }
 
+/**
+ * The cookies that belong to the app's host, dropping the identity provider's (and any other
+ * host's). A saved state that carries the provider's cookies lets it sign the browser in silently,
+ * so /sign-in shows no form; a sign-in starts without them.
+ */
+export function withoutForeignCookies<T extends { domain?: string }>(cookies: T[], appHostname: string): T[] {
+	return cookies.filter((c) => hasAppHostCookie([c], appHostname));
+}
+
 /** Names of the cookies in a storage state that belong to any of the given hosts. */
 export function appHostCookieNames(cookies: { name: string; domain?: string }[], hostnames: string[]): Set<string> {
 	return new Set(cookies.filter((c) => hostnames.some((h) => hasAppHostCookie([c], h))).map((c) => c.name));
