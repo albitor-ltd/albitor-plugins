@@ -85,10 +85,11 @@ async function whereSignInLands(
   base: string,
   emailField: Locator,
 ): Promise<"hosted" | "in-app" | "unknown"> {
-  const deadline = Date.now() + SIGN_IN_LANDING_MS;
   // Settle first: a hosted sign-in redirects after a client-side hop or two. Bounded, and a page
   // that never goes idle (polling, websockets) is judged anyway.
   await page.waitForLoadState("networkidle", { timeout: SIGN_IN_LANDING_MS / 2 }).catch(() => {});
+  // The polling window starts once the page has settled, so a page that never goes idle still gets all of it.
+  const deadline = Date.now() + SIGN_IN_LANDING_MS;
   const visible = (sel: string) => page.locator(sel).first().isVisible().catch(() => false);
   for (;;) {
     const url = new URL(page.url(), base);
