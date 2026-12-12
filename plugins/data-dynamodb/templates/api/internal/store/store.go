@@ -26,6 +26,7 @@ import (
 	"math"
 	"strconv"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"webapp/internal/apikit"
@@ -41,6 +42,10 @@ const (
 	MaxDataBytes = 256 << 10
 	// KeySeparator joins the parts of a key built by Key.
 	KeySeparator = "#"
+	// FixtureTTL is how long a record written under a platform walk's fixture
+	// scope lives. The hosted table has DynamoDB TTL on its `expires_at`
+	// attribute, which deletes the row some time after this.
+	FixtureTTL = 24 * time.Hour
 )
 
 var (
@@ -67,6 +72,11 @@ type Record struct {
 	SK   string
 	Data json.RawMessage
 	Rev  int64
+	// Scope and ExpiresAt are the store's own, set on Create from the request's
+	// fixture scope (see FixtureTTL) and never by a handler. Scope is "" on every
+	// ordinary record; ExpiresAt is then 0.
+	Scope     string
+	ExpiresAt int64
 }
 
 // Query is one list request over a single partition.
@@ -243,4 +253,13 @@ func decodeCursor(q Query) (string, error) {
 func clone(r Record) Record {
 	r.Data = append(json.RawMessage(nil), r.Data...)
 	return r
+}
+
+// visible reports whether a caller acting under scope may see r. An ordinary
+// record is visible to everyone. A record written under a platform walk's
+// fixture scope (apikit.FixtureScope) is visible only to that scope: to every
+// other caller it is absent, so a preview or verify walk leaves nothing a real
+// user can see, and DynamoDB's TTL then deletes it.
+func visible(r Record, scope string) bool {
+	return r.Scope == "" || r.Scope == scope
 }

@@ -15,6 +15,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   as "no sign-in screen"), and its errors give the final URL and name "signed in without a form".
   The `no_sign_in_screen` wording is unchanged. New unit test `withoutForeignCookies`.
 
+- `api-go` `0.16.0`, `data-dynamodb` `0.5.0`, `auth-cognito` `0.13.4`, `auth-hosted` `0.7.5`,
+  `test-playwright` `0.14.0` (Refs albitor-ltd/albitor#5754; tags follow the merge). Preview and
+  verify walks leave no test data in the delivered app. The walk sends `X-Fixture-Scope` (a UUID
+  per test) from the browser, `request` and `fixtureScope`; the identity middleware believes it only
+  from a platform-seeded account (`Identity.PlatformAccount`: a verified platform-domain address; on auth-cognito also the `platform-seeded` pool group, since a person can edit their own email), and the store stamps what that
+  writes with the scope and an `expires_at` 24 hours on, hides it from every other caller and
+  keeps it out of `Replace`. The hosted table's TTL on `expires_at` is
+  `terraform-aws-hosted-app` (a separate release). Needs a hosted table with that TTL to purge;
+  without it the rows stay hidden but are not deleted.
+
 - `kit-carbon` `0.15.0`, `kit-shadcn` `0.20.0` (tags follow the merge). Toasts auto-dismiss 10
   seconds after they are shown (reverses "toasts never disappear on a timer"). `toast.svelte.ts`
   exports `TOAST_DURATION_MS` (10 000) and the queue gains `pause(id, by)` and `resume(id, by)`:

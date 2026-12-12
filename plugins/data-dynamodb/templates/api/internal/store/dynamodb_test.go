@@ -12,6 +12,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"webapp/internal/apikit"
 )
 
 // call is one request the fake DynamoDB saw.
@@ -176,8 +178,8 @@ func TestDynamoDBDeleteConditionalOnlyWithARevision(t *testing.T) {
 	if err := d.Delete(context.Background(), "p", "s", 0); err != nil {
 		t.Fatal(err)
 	}
-	if _, has := f.calls[0].Body["ConditionExpression"]; has {
-		t.Errorf("unconditional delete carries a condition: %v", f.calls[0].Body)
+	if got := f.calls[0].Body["ConditionExpression"]; got != "attribute_not_exists(#scope)" {
+		t.Errorf("unconditional delete is guarded by more than visibility: %v", f.calls[0].Body)
 	}
 	if err := d.Delete(context.Background(), "p", "s", 2); err != nil {
 		t.Fatal(err)
@@ -402,7 +404,7 @@ func TestDynamoDBQueryUsesTheKeyConditionNotAFilter(t *testing.T) {
 		t.Fatal(err)
 	}
 	b := f.calls[0].Body
-	if !strings.Contains(b["KeyConditionExpression"].(string), "begins_with") || b["FilterExpression"] != nil {
+	if !strings.Contains(b["KeyConditionExpression"].(string), "begins_with") || b["FilterExpression"] != "attribute_not_exists(#scope)" {
 		t.Errorf("prefix must be a key condition: %v", b)
 	}
 	if b["ScanIndexForward"] != false {
@@ -432,5 +434,57 @@ func TestDynamoDBRejectsInvalidInputBeforeTheNetwork(t *testing.T) {
 	}
 	if len(f.calls) != 0 {
 		t.Errorf("%d requests sent for invalid input", len(f.calls))
+	}
+}
+
+const walkScope = "0f8fad5b-d9cb-469f-a165-70867728950e"
+
+func TestDynamoDBCreateUnderAScopeStampsItAndAnExpiry(t *testing.T) {
+	f := newFakeDynamo(t, reply(200, `{}`))
+	d := f.store()
+	d.now = func() time.Time { return time.Unix(1_000_000, 0) }
+	got, err := d.Create(apikit.WithFixtureScope(context.Background(), walkScope), rec("p", "s", `{}`))
+	if err != nil || got.Scope != walkScope || got.ExpiresAt != 1_000_000+int64(FixtureTTL.Seconds()) {
+		t.Fatalf("Create = %+v, %v", got, err)
+	}
+	it, _ := f.calls[0].Body["Item"].(map[string]any)
+	if it["scope"] == nil || it["expires_at"] == nil {
+		t.Errorf("the row does not carry scope and expires_at: %v", it)
+	}
+	// An ordinary create carries neither, so the table's TTL never touches it.
+	f = newFakeDynamo(t, reply(200, `{}`))
+	if _, err := f.store().Create(context.Background(), rec("p", "s", `{}`)); err != nil {
+		t.Fatal(err)
+	}
+	it, _ = f.calls[0].Body["Item"].(map[string]any)
+	if it["scope"] != nil || it["expires_at"] != nil {
+		t.Errorf("an ordinary row carries a scope or an expiry: %v", it)
+	}
+}
+
+func TestDynamoDBReplaceIsAnUpdateThatLeavesScopeAlone(t *testing.T) {
+	f := newFakeDynamo(t, reply(200, `{"Attributes":`+row("s", `{"v":2}`, 4)+`}`))
+	got, err := f.store().Replace(context.Background(), rec("p", "s", `{"v":2}`), 3)
+	if err != nil || got.Rev != 4 {
+		t.Fatalf("Replace = %+v, %v", got, err)
+	}
+	c := f.calls[0]
+	if c.Target != "DynamoDB_20120810.UpdateItem" {
+		t.Errorf("a replace must be an UpdateItem so scope and expires_at are never rewritten: %s", c.Target)
+	}
+	if expr, _ := c.Body["UpdateExpression"].(string); strings.Contains(expr, "scope") || strings.Contains(expr, "expires") {
+		t.Errorf("a replace writes the scope: %q", expr)
+	}
+}
+
+func TestDynamoDBGetHidesAnotherScopesRow(t *testing.T) {
+	scoped := `{"Item":{"pk":{"S":"p"},"sk":{"S":"s"},"data":{"S":"{}"},"rev":{"N":"1"},"scope":{"S":"` + walkScope + `"},"expires_at":{"N":"2000000000"}}}`
+	f := newFakeDynamo(t, reply(200, scoped), reply(200, scoped))
+	if _, err := f.store().Get(context.Background(), "p", "s"); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("an ordinary Get of a walk's row = %v, want ErrNotFound", err)
+	}
+	got, err := f.store().Get(apikit.WithFixtureScope(context.Background(), walkScope), "p", "s")
+	if err != nil || got.Scope != walkScope {
+		t.Fatalf("the walk's own Get = %+v, %v", got, err)
 	}
 }

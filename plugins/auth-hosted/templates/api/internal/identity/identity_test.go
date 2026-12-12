@@ -54,3 +54,29 @@ func TestInGroup(t *testing.T) {
 		t.Fatalf("InGroup on %v", id.Groups)
 	}
 }
+
+func TestPlatformAccount(t *testing.T) {
+	for email, want := range map[string]bool{
+		"verifier@albitor-verify.invalid":           true,
+		"demo@albitor-demo.invalid":                 true,
+		"Staff@Albitor-Role.invalid":                true,
+		" demo@albitor-demo.invalid ":               true,
+		"alice@example.com":                         false,
+		"x@albitor-demo.invalid.example.com":        false,
+		"albitor-demo.invalid@example.com":          false,
+		"x@evil.com@albitor-demo.invalid-not":       false,
+		"@albitor-demo.invalid":                     false,
+		"":                                          false,
+		"verifier@albitor-verify.invalid.attacker.": false,
+	} {
+		if got := (Identity{Sub: "s", Email: email, EmailVerified: true}).PlatformAccount(); got != want {
+			t.Errorf("PlatformAccount(%q) = %v, want %v", email, got, want)
+		}
+	}
+}
+
+func TestPlatformAccountNeedsAVerifiedAddress(t *testing.T) {
+	if (Identity{Sub: "s", Email: "demo@albitor-demo.invalid"}).PlatformAccount() {
+		t.Fatal("an unverified platform address was trusted")
+	}
+}

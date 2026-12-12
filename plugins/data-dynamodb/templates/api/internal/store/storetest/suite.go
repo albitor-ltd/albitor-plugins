@@ -49,6 +49,10 @@ func Run(t *testing.T, newStore func(t *testing.T) store.Store) {
 		{"query pages in reverse", casePagingReverse},
 		{"a cursor from another partition or prefix, or a forged one, is refused", caseCursors},
 		{"query limits are enforced, never clamped", caseLimits},
+		{"a record written under a fixture scope is hidden from every other caller", caseScopeHidden},
+		{"create at a key a hidden record holds is ErrExists, and delete by revision of a hidden record is ErrNotFound", caseScopeHeldKey},
+		{"a fixture scope sees its own records and the ordinary ones", caseScopeVisible},
+		{"a replace keeps a record's scope, and a scoped replace never tags an ordinary record", caseScopeReplace},
 		{"concurrent creates at one key admit exactly one", caseConcurrentCreate},
 		{"concurrent replaces at one revision admit exactly one", caseConcurrentReplace},
 	}
@@ -505,5 +509,131 @@ func caseConcurrentReplace(t *testing.T, s store.Store) {
 	}
 	if got, _ := s.Get(ctx(t), pk, "a"); got.Rev != 2 {
 		t.Fatalf("revision after the race = %d, want 2", got.Rev)
+	}
+}
+
+const walkA = "0f8fad5b-d9cb-469f-a165-70867728950e"
+const walkB = "1a2b3c4d-d9cb-469f-a165-70867728950e"
+
+func under(t *testing.T, scope string) context.Context {
+	return apikit.WithFixtureScope(ctx(t), scope)
+}
+
+func caseScopeHidden(t *testing.T, s store.Store) {
+	pk := partition(t, "scope-hidden")
+	made, err := s.Create(under(t, walkA), rec(pk, "walk", `{"v":1}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if made.Scope != walkA || made.ExpiresAt <= time.Now().Unix() {
+		t.Fatalf("created = %+v, want the walk's scope and a future expiry", made)
+	}
+	mustCreate(t, s, pk, "real", `{"v":2}`)
+	for name, c := range map[string]context.Context{"an ordinary caller": ctx(t), "another walk": under(t, walkB)} {
+		if _, err := s.Get(c, pk, "walk"); !errors.Is(err, store.ErrNotFound) {
+			t.Fatalf("%s: get = %v, want ErrNotFound", name, err)
+		}
+		page, err := s.Query(c, store.Query{PK: pk, Limit: 10})
+		if err != nil || len(page.Items) != 1 || page.Items[0].SK != "real" {
+			t.Fatalf("%s: query = %v %v, want only the ordinary record", name, skOf(page.Items), err)
+		}
+		if _, err := s.Replace(c, rec(pk, "walk", `{"v":9}`), 1); !errors.Is(err, store.ErrNotFound) {
+			t.Fatalf("%s: replace = %v, want ErrNotFound", name, err)
+		}
+		if err := s.Delete(c, pk, "walk", 1); !errors.Is(err, store.ErrNotFound) {
+			t.Fatalf("%s: delete = %v, want ErrNotFound", name, err)
+		}
+		if err := s.Delete(c, pk, "walk", 0); err != nil {
+			t.Fatalf("%s: unconditional delete = %v, want nil", name, err)
+		}
+	}
+	// None of that touched the walk's own record.
+	got, err := s.Get(under(t, walkA), pk, "walk")
+	if err != nil || string(got.Data) != `{"v":1}` || got.Rev != 1 {
+		t.Fatalf("the walk's record = %s rev %d err %v, want it untouched", got.Data, got.Rev, err)
+	}
+}
+
+func caseScopeVisible(t *testing.T, s store.Store) {
+	pk := partition(t, "scope-visible")
+	mustCreate(t, s, pk, "a-real", `{}`)
+	if _, err := s.Create(under(t, walkA), rec(pk, "b-walk", `{}`)); err != nil {
+		t.Fatal(err)
+	}
+	mustCreate(t, s, pk, "c-real", `{}`)
+	page, err := s.Query(under(t, walkA), store.Query{PK: pk, Limit: 10})
+	if err != nil || !sameStrings(skOf(page.Items), []string{"a-real", "b-walk", "c-real"}) {
+		t.Fatalf("the walk sees %v (%v), want its own record among the ordinary ones", skOf(page.Items), err)
+	}
+	// Another walk's rows in the middle of a page never cost the caller a record or a cursor.
+	for _, sk := range []string{"b1", "b2", "b3", "b4"} {
+		if _, err := s.Create(under(t, walkB), rec(pk, sk, `{}`)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var seen []string
+	cursor := ""
+	for range 10 {
+		page, err := s.Query(ctx(t), store.Query{PK: pk, Limit: 1, Cursor: cursor})
+		if err != nil {
+			t.Fatal(err)
+		}
+		seen = append(seen, skOf(page.Items)...)
+		if cursor = page.NextCursor; cursor == "" {
+			break
+		}
+	}
+	if !sameStrings(seen, []string{"a-real", "c-real"}) {
+		t.Fatalf("an ordinary caller paging by one saw %v, want only the ordinary records", seen)
+	}
+}
+
+func caseScopeReplace(t *testing.T, s store.Store) {
+	pk := partition(t, "scope-replace")
+	if _, err := s.Create(under(t, walkA), rec(pk, "walk", `{"v":1}`)); err != nil {
+		t.Fatal(err)
+	}
+	// A replace built without the scope still keeps the stored one.
+	again, err := s.Replace(under(t, walkA), rec(pk, "walk", `{"v":2}`), 1)
+	if err != nil || again.Rev != 2 || again.Scope != walkA || again.ExpiresAt == 0 {
+		t.Fatalf("replace = %+v %v, want revision 2 under the same scope", again, err)
+	}
+	if _, err := s.Get(ctx(t), pk, "walk"); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("after the replace an ordinary caller got %v, want ErrNotFound", err)
+	}
+	// A walk editing a real record leaves it a real record: it must not start to expire.
+	real := mustCreate(t, s, pk, "real", `{"v":1}`)
+	edited, err := s.Replace(under(t, walkA), rec(pk, "real", `{"v":2}`), real.Rev)
+	if err != nil || edited.Scope != "" || edited.ExpiresAt != 0 {
+		t.Fatalf("scoped replace of a real record = %+v %v, want it still unscoped", edited, err)
+	}
+	got, err := s.Get(ctx(t), pk, "real")
+	if err != nil || got.Scope != "" || string(got.Data) != `{"v":2}` {
+		t.Fatalf("real record = %+v %v, want visible and unscoped", got, err)
+	}
+}
+
+// A hidden record still occupies its key until it expires, so an ordinary Create at that key is
+// refused (ErrExists, the same answer as for a visible record, and the record is not overwritten).
+// A revision-checked Delete of a hidden record answers ErrNotFound whatever revision it names,
+// right or wrong, and never removes it.
+func caseScopeHeldKey(t *testing.T, s store.Store) {
+	pk := partition(t, "scope-held")
+	if _, err := s.Create(under(t, walkA), rec(pk, "walk", `{"v":1}`)); err != nil {
+		t.Fatal(err)
+	}
+	for name, c := range map[string]context.Context{"an ordinary caller": ctx(t), "another walk": under(t, walkB)} {
+		if _, err := s.Create(c, rec(pk, "walk", `{"v":9}`)); !errors.Is(err, store.ErrExists) {
+			t.Fatalf("%s: create = %v, want ErrExists", name, err)
+		}
+		for _, rev := range []int64{1, 2, 99} {
+			if err := s.Delete(c, pk, "walk", rev); !errors.Is(err, store.ErrNotFound) {
+				t.Fatalf("%s: delete at revision %d = %v, want ErrNotFound", name, rev, err)
+			}
+		}
+	}
+	got, err := s.Get(under(t, walkA), pk, "walk")
+	if err != nil || string(got.Data) != `{"v":1}` || got.Rev != 1 {
+		t.Fatalf("the walk's record = %s rev %d err %v, want it untouched", got.Data, got.Rev, err)
 	}
 }

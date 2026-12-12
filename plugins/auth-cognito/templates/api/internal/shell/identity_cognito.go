@@ -235,7 +235,7 @@ const errEmailNotAllowed = "This app is limited to certain email domains, and th
 // an identity the pool vouches for. The domain list never locks these accounts out: journeys and
 // the demo sign-in need them. The exemption is the group, never an address: a person who holds an
 // address on a seeded domain is held to the list like anyone else.
-const platformSeededGroup = "platform-seeded"
+const platformSeededGroup = identity.PlatformSeededGroup
 
 // holdsSession reports whether the verified identity may use the API under the domain list. With
 // no list everyone may. With one, the token must carry an address the pool has verified (an access

@@ -748,3 +748,38 @@ func TestARefreshKeepsARotatedRefreshToken(t *testing.T) {
 		t.Fatalf("refresh = %d, refresh cookie %v; want the rotated token kept", rec.Code, c)
 	}
 }
+
+func TestFixtureScopeIsBelievedOnlyFromAPlatformAccount(t *testing.T) {
+	f := newFakeCognito(t)
+	setup := signIn{auth: f.auth()}
+	mux := http.NewServeMux()
+	mux.HandleFunc("/api/scope", func(w http.ResponseWriter, r *http.Request) {
+		apikit.WriteJSON(w, http.StatusOK, map[string]string{"scope": apikit.FixtureScope(r.Context())})
+	})
+	h := newIdentityGate(mux, setup, identityTestLogger())
+	const scope = "0f8fad5b-d9cb-469f-a165-70867728950e"
+	for name, tc := range map[string]struct {
+		email, header, want string
+	}{
+		"the verifier's walk":       {"verifier@albitor-verify.invalid", scope, scope},
+		"the demo account's walk":   {"demo@albitor-demo.invalid", scope, scope},
+		"a role account's walk":     {"admin@albitor-role.invalid", scope, scope},
+		"an ordinary person":        {"alice@example.com", scope, ""},
+		"a lookalike domain":        {"x@albitor-demo.invalid.example.com", scope, ""},
+		"a platform account, no id": {"verifier@albitor-verify.invalid", "", ""},
+		"a platform account, junk":  {"verifier@albitor-verify.invalid", "not-a-uuid", ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			tok := f.idToken("user-a", map[string]any{"email": tc.email})
+			rec := authDo(t, h, http.MethodGet, "/api/scope", "", func(r *http.Request) {
+				withBearer(tok)(r)
+				if tc.header != "" {
+					r.Header.Set(apikit.FixtureScopeHeader, tc.header)
+				}
+			})
+			if got := authDecode(t, rec)["scope"]; rec.Code != http.StatusOK || got != tc.want {
+				t.Fatalf("scope = %v (HTTP %d), want %q", got, rec.Code, tc.want)
+			}
+		})
+	}
+}

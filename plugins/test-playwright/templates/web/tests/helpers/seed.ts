@@ -22,6 +22,12 @@ import { test as base } from "./journey";
 //
 // `fixtureScope` deletes exactly what the test created when the test ends, and fails the test if
 // something was left behind. Never seed by writing to a database.
+//
+// On a deployed app the test's `walkScope` also goes out as X-Fixture-Scope on every call, from
+// the browser and from `request`: the app's data store tags what a platform walk writes with it,
+// hides it from every other caller and lets it expire, so a record the app cannot delete (a room
+// that can only be retired, say) still leaves nothing behind. Create such records through
+// `fixtureScope` or `request`, never through a context of your own.
 // For a record a deployed preview needs once (slow pipeline, supplier), see preview-seed.ts.
 
 // A random namespace isolates separate runs; a counter separates calls within the worker.
@@ -55,8 +61,8 @@ type SeedFixtures = {
 // the one demo session loaded by Playwright, so neither creates identities. A sign-in or
 // signed-out spec imports @playwright/test directly and controls its own identity instead.
 export const test = base.extend<SeedFixtures>({
-	fixtureScope: async ({ appAuthHeaders, request }, use) => {
-		const scope = new FixtureScope(request, appAuthHeaders);
+	fixtureScope: async ({ appAuthHeaders, request, walkScope }, use) => {
+		const scope = new FixtureScope(request, appAuthHeaders, { namespace: walkScope });
 		try {
 			await use(scope);
 		} finally {

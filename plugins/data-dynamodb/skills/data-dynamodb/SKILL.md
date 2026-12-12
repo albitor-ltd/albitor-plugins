@@ -125,6 +125,34 @@ Credentials are environment variables only (the Lambda execution role's `AWS_*` 
 store reads no profile or file. A write that fails with a 5xx is not retried, so treat that error
 as "unknown outcome": read the record before repeating the write.
 
+## Walk data: hidden, then expired
+
+A platform walk (the preview and verify checks) drives the deployed app as its own verifier or demo
+account and sends `X-Fixture-Scope: <uuid>` on every call. The store does the rest, so a handler
+needs no code for it:
+
+- A record created under a scope is stamped with `Scope` and `ExpiresAt` (24 hours on,
+  `store.FixtureTTL`). Every other caller sees it as absent: `Get` and a write answer `ErrNotFound`,
+  `Query` skips it. The walk itself sees its own records beside the real ones.
+- A hidden record still holds its key until it expires: an ordinary `Create` at that key answers
+  `ErrExists` (409), and a revision-checked `Delete` of it answers `ErrNotFound`. DynamoDB TTL
+  deletes up to about 48 hours after `expires_at`, so a unique key a walk used can stay taken for
+  that long. Do not derive a real record's key from a value a walk is likely to reuse.
+- The table has TTL on `expires_at`, so DynamoDB deletes the rows. A record with no `expires_at` is
+  never touched.
+- `Replace` keeps the stored row's scope (it is an update, not a rewrite), so a walk that edits a
+  real record never makes it expire. Never set `Scope` or `ExpiresAt` yourself.
+- The header is believed only from a platform-seeded account (`identity.Identity.PlatformAccount`:
+  a verified platform-domain address, and on auth-cognito also the `platform-seeded` pool group),
+  applied by the identity middleware via `apikit.TrustFixtureScope`. Anyone else's header is
+  ignored, so a person cannot hide records or make them expire. With no sign-in the scope is never
+  trusted and a walk's records are ordinary.
+- So a record kind that has no delete (a room that can only be retired) is fine: the walk's rooms
+  are invisible to real users and gone within a day. Do not build a purge route for tests.
+
+A new adapter or a wrapper around `Store` must carry this through `Get`, `Replace`, `Delete` and
+`Query`; the conformance suite checks it.
+
 ## What this store is not
 
 One table, string keys, no secondary indexes and no multi-record transactions. If an endpoint

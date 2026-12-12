@@ -171,7 +171,12 @@ func (g *identityGate) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return // authenticate has answered: 401, or 503 when the keys are unreachable
 	}
-	g.next.ServeHTTP(w, r.WithContext(identity.With(r.Context(), id)))
+	ctx := identity.With(r.Context(), id)
+	if id.PlatformAccount() {
+		// A platform walk's header is believed from the platform's own accounts, and only them.
+		ctx = apikit.TrustFixtureScope(ctx, r)
+	}
+	g.next.ServeHTTP(w, r.WithContext(ctx))
 }
 
 // routeMatcher is the part of *http.ServeMux unknownRoute needs.
