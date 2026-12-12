@@ -178,8 +178,8 @@
         "source": "git-subdir",
         "url": "albitor-ltd/albitor-plugins",
         "path": "plugins/api-go",
-        "ref": "api-go/v0.15.1",
-        "sha": "10af129166edf8ef7bc13983308baea1c3a3f01b"
+        "ref": "api-go/v0.16.0",
+        "sha": "2895e81f9212a4a197c8ebb1d802ee12dcd60a02"
       },
       "description": "The api-runtime plugin: a Go HTTP server skeleton with request logging and correlation ids, a middleware chain, routes and paging, a health route, an OpenAPI contract and the local test issuer, behind the api.middleware and api.routes slots.",
       "category": "development",
@@ -200,8 +200,8 @@
         "source": "git-subdir",
         "url": "albitor-ltd/albitor-plugins",
         "path": "plugins/test-playwright",
-        "ref": "test-playwright/v0.13.0",
-        "sha": "10af129166edf8ef7bc13983308baea1c3a3f01b"
+        "ref": "test-playwright/v0.14.0",
+        "sha": "2895e81f9212a4a197c8ebb1d802ee12dcd60a02"
       },
       "description": "The test-harness plugin: a Playwright journey harness with a watched browser context, one sign-in for the suite and local test identities, fixtures that clean up after themselves, an axe WCAG 2.2 A/AA audit, and a read-only CI workflow.",
       "category": "development",
@@ -263,8 +263,8 @@
         "source": "git-subdir",
         "url": "albitor-ltd/albitor-plugins",
         "path": "plugins/data-dynamodb",
-        "ref": "data-dynamodb/v0.4.2",
-        "sha": "c4cbea2727efb2acb163d4cd6fec999b51042218"
+        "ref": "data-dynamodb/v0.5.0",
+        "sha": "2895e81f9212a4a197c8ebb1d802ee12dcd60a02"
       },
       "description": "The data-store plugin: a Store interface for the Go API over one DynamoDB table (string pk and sk, revisions, cursor paging), the in-memory fake for local runs and tests, the data-store@1 conformance suite, and the services.tables fragment. No Terraform: the deploy target realises the table.",
       "category": "development",
@@ -306,8 +306,8 @@
         "source": "git-subdir",
         "url": "albitor-ltd/albitor-plugins",
         "path": "plugins/auth-cognito",
-        "ref": "auth-cognito/v0.13.3",
-        "sha": "f3af428be2aab870b57d396645083372d84ba34b"
+        "ref": "auth-cognito/v0.13.4",
+        "sha": "2895e81f9212a4a197c8ebb1d802ee12dcd60a02"
       },
       "description": "The auth plugin for the default profile: Amazon Cognito sign-up and sign-in. The API verifies tokens and serves GET /api/me, and the web side keeps a provider-independent session and a route guard. The sign-in calls, the sign-in, sign-up, confirm, reset screens, a Sign out button and the People admin are worked examples in the skill to copy and alter. It declares services.auth.",
       "category": "development",
@@ -328,8 +328,8 @@
         "source": "git-subdir",
         "url": "albitor-ltd/albitor-plugins",
         "path": "plugins/auth-hosted",
-        "ref": "auth-hosted/v0.7.4",
-        "sha": "f3af428be2aab870b57d396645083372d84ba34b"
+        "ref": "auth-hosted/v0.7.5",
+        "sha": "2895e81f9212a4a197c8ebb1d802ee12dcd60a02"
       },
       "description": "The auth plugin for the hosted lane: sign-in on the app's Amazon Cognito hosted page by the authorization code flow with PKCE, no password field in the app. The API verifies the ID token, keeps the session in HttpOnly cookies and serves GET /api/me; the web side adds a route guard. The redirect, callback, sign-out and account-deletion routes and the sign-in, sign-out, account and refusal screens are worked examples in the skill to copy and alter. It declares services.auth.",
       "category": "development",
