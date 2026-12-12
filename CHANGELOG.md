@@ -8,12 +8,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ### Changed
 
-- `test-playwright` (Refs albitor-ltd/albitor#5751): `browserSignIn` decides hosted vs in-app by
-  host first, after the page has gone idle (a foreign host is hosted only on Cognito's own
-  username field, never on an "Email" label), clears the identity provider's cookies from the
-  saved state before going to /sign-in (a silent Cognito re-sign-in no longer reads as "no
-  sign-in screen"), and its errors give the final URL and name "signed in without a form". The
-  `no_sign_in_screen` wording is unchanged. New unit test `withoutForeignCookies`.
+- `test-playwright` `0.13.1` (Refs albitor-ltd/albitor#5751; tag follows the merge): `browserSignIn`
+  decides hosted vs in-app by host first, after the page has gone idle (a foreign host is hosted
+  only on Cognito's own username field, never on an "Email" label), clears the identity provider's
+  cookies from the saved state before going to /sign-in (a silent Cognito re-sign-in no longer reads
+  as "no sign-in screen"), and its errors give the final URL and name "signed in without a form".
+  The `no_sign_in_screen` wording is unchanged. New unit test `withoutForeignCookies`.
 
 - `kit-carbon` `0.15.0`, `kit-shadcn` `0.20.0` (tags follow the merge). Toasts auto-dismiss 10
   seconds after they are shown (reverses "toasts never disappear on a timer"). `toast.svelte.ts`
