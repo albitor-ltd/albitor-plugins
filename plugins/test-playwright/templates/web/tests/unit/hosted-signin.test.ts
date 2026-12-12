@@ -13,6 +13,7 @@ import {
 	isSignInRoute,
 	noSessionOutcome,
 	signInRequired,
+	withoutForeignCookies,
 	withoutQuery,
 } from "../helpers/hosted-signin.ts";
 
@@ -90,6 +91,19 @@ describe("hasAppHostCookie", () => {
 		assert.equal(hasAppHostCookie([{ domain: ".example.com" }], "app.example.com"), true);
 		assert.equal(hasAppHostCookie([{ domain: "other.com" }, { domain: "" }], "app.example.com"), false);
 		assert.equal(hasAppHostCookie([], "app.example.com"), false);
+	});
+});
+
+describe("withoutForeignCookies", () => {
+	it("drops the identity provider's cookies and keeps the app's", () => {
+		const cookies = [
+			{ name: "cognito", domain: "my.auth.eu-west-2.amazoncognito.com" },
+			{ name: "__Host-session", domain: "app.example.com" },
+			{ name: "wide", domain: ".example.com" },
+			{ name: "other", domain: "other.com" },
+		];
+		assert.deepEqual(withoutForeignCookies(cookies, "app.example.com").map((c) => c.name), ["__Host-session", "wide"]);
+		assert.deepEqual(withoutForeignCookies([], "app.example.com"), []);
 	});
 });
 
