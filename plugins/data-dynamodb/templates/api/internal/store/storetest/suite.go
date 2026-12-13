@@ -2,7 +2,7 @@
 // adapter: a behaviour a handler relies on is one each adapter must have.
 //
 //	func TestMemoryConformance(t *testing.T) {
-//		storetest.Run(t, func(t *testing.T) store.Store { return store.NewMemory() })
+//		storetest.Run(t, func(t *testing.T) store.Store { return store.Namespaced(store.NewMemory()) })
 //	}
 //
 // Every case works in partitions of its own, so adapters backed by one shared
@@ -50,7 +50,7 @@ func Run(t *testing.T, newStore func(t *testing.T) store.Store) {
 		{"a cursor from another partition or prefix, or a forged one, is refused", caseCursors},
 		{"query limits are enforced, never clamped", caseLimits},
 		{"a record written under a fixture scope is hidden from every other caller", caseScopeHidden},
-		{"create at a key a hidden record holds is ErrExists, and delete by revision of a hidden record is ErrNotFound", caseScopeHeldKey},
+		{"a walk's record does not hold the ordinary key, and a walk edits and deletes only its own row", caseScopeHeldKey},
 		{"a fixture scope sees its own records and the ordinary ones", caseScopeVisible},
 		{"a replace keeps a record's scope, and a scoped replace never tags an ordinary record", caseScopeReplace},
 		{"concurrent creates at one key admit exactly one", caseConcurrentCreate},
@@ -613,27 +613,51 @@ func caseScopeReplace(t *testing.T, s store.Store) {
 	}
 }
 
-// A hidden record still occupies its key until it expires, so an ordinary Create at that key is
-// refused (ErrExists, the same answer as for a visible record, and the record is not overwritten).
-// A revision-checked Delete of a hidden record answers ErrNotFound whatever revision it names,
-// right or wrong, and never removes it.
+// A walk's record does not occupy the ordinary key: the same logical key is free for a real user and
+// for another walk (Namespaced puts the scope into the stored sort key), so a unique value a walk
+// used, or a shared counter it wrote, never makes a real create answer ErrExists. Each caller still
+// reads and deletes only its own row at that key, and a revision-checked Delete of a hidden record
+// answers ErrNotFound.
 func caseScopeHeldKey(t *testing.T, s store.Store) {
 	pk := partition(t, "scope-held")
 	if _, err := s.Create(under(t, walkA), rec(pk, "walk", `{"v":1}`)); err != nil {
 		t.Fatal(err)
 	}
+	if _, err := s.Create(under(t, walkA), rec(pk, "walk", `{"v":1}`)); !errors.Is(err, store.ErrExists) {
+		t.Fatalf("the same walk creating the key twice = %v, want ErrExists", err)
+	}
 	for name, c := range map[string]context.Context{"an ordinary caller": ctx(t), "another walk": under(t, walkB)} {
-		if _, err := s.Create(c, rec(pk, "walk", `{"v":9}`)); !errors.Is(err, store.ErrExists) {
-			t.Fatalf("%s: create = %v, want ErrExists", name, err)
+		if err := s.Delete(c, pk, "walk", 1); !errors.Is(err, store.ErrNotFound) {
+			t.Fatalf("%s: delete = %v, want ErrNotFound", name, err)
 		}
-		for _, rev := range []int64{1, 2, 99} {
-			if err := s.Delete(c, pk, "walk", rev); !errors.Is(err, store.ErrNotFound) {
-				t.Fatalf("%s: delete at revision %d = %v, want ErrNotFound", name, rev, err)
-			}
+		made, err := s.Create(c, rec(pk, "walk", `{"v":9}`))
+		if err != nil || made.SK != "walk" {
+			t.Fatalf("%s: create = %+v %v, want the key free and the plain sort key back", name, made, err)
+		}
+		got, err := s.Get(c, pk, "walk")
+		if err != nil || string(got.Data) != `{"v":9}` || got.SK != "walk" {
+			t.Fatalf("%s: get = %s %v, want its own record", name, got.Data, err)
+		}
+		if err := s.Delete(c, pk, "walk", 0); err != nil {
+			t.Fatal(err)
 		}
 	}
 	got, err := s.Get(under(t, walkA), pk, "walk")
-	if err != nil || string(got.Data) != `{"v":1}` || got.Rev != 1 {
-		t.Fatalf("the walk's record = %s rev %d err %v, want it untouched", got.Data, got.Rev, err)
+	if err != nil || string(got.Data) != `{"v":1}` || got.Rev != 1 || got.SK != "walk" {
+		t.Fatalf("the walk's record = %+v err %v, want it untouched under the plain sort key", got, err)
+	}
+	// The walk edits and deletes its own row, not the ordinary one that shares the key.
+	real := mustCreate(t, s, pk, "walk", `{"v":2}`)
+	if r, err := s.Replace(under(t, walkA), rec(pk, "walk", `{"v":3}`), 1); err != nil || r.SK != "walk" || r.Rev != 2 {
+		t.Fatalf("walk replace = %+v %v", r, err)
+	}
+	if got, _ := s.Get(ctx(t), pk, "walk"); got.Rev != real.Rev || string(got.Data) != `{"v":2}` {
+		t.Fatalf("the ordinary record = %s rev %d, want it untouched", got.Data, got.Rev)
+	}
+	if err := s.Delete(under(t, walkA), pk, "walk", 2); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := s.Get(under(t, walkA), pk, "walk"); err != nil || string(got.Data) != `{"v":2}` {
+		t.Fatalf("after the walk deleted its own row it sees %s %v, want the ordinary one", got.Data, err)
 	}
 }

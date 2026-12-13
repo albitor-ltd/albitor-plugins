@@ -109,3 +109,23 @@ func TestNotFoundIsAnAnswer(t *testing.T) {
 		t.Errorf("err = %v, want ErrNotFound", err)
 	}
 }
+
+func TestAServerErrorFromTheSupplierIsUnavailable(t *testing.T) {
+	_, err := serve(t, http.StatusServiceUnavailable, "").Get(context.Background(), "R-100")
+	if !errors.Is(err, ErrUnavailable) {
+		t.Errorf("err = %v, want ErrUnavailable", err)
+	}
+}
+
+func TestAnUndecodableBodyIsNotUnavailable(t *testing.T) {
+	_, err := serve(t, http.StatusOK, `{"reference":`).Get(context.Background(), "R-100")
+	if err == nil || errors.Is(err, ErrUnavailable) {
+		t.Errorf("err = %v, want an app error that is not ErrUnavailable", err)
+	}
+}
+
+func TestTheUnavailableBodyCarriesItsCode(t *testing.T) {
+	if got := UnavailableBody()["code"]; got != "supplier_unavailable" {
+		t.Errorf("code = %q", got)
+	}
+}

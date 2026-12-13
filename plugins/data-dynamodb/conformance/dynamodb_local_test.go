@@ -37,7 +37,7 @@ func TestDynamoDBLocalConformance(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		return s
+		return store.Namespaced(s)
 	})
 }
 

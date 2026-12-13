@@ -74,7 +74,9 @@ func (c *Client) Fetch(ctx context.Context, reference string) (Record, error) {
 	return Real(l), nil
 }
 
-// Get fetches one record by reference. A 404 is ErrNotFound; any other non-200 is an error.
+// Get fetches one record by reference. A 404 is ErrNotFound; a transport failure (timeout, refused
+// connection) or a 5xx is ErrUnavailable; any other non-200 is an error, and so is a body the app
+// cannot decode (an app fault, never reported as the supplier being unavailable).
 func (c *Client) Get(ctx context.Context, reference string) (Lookup, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.base+"/lookups/"+url.PathEscape(reference), nil)
 	if err != nil {
@@ -82,7 +84,7 @@ func (c *Client) Get(ctx context.Context, reference string) (Lookup, error) {
 	}
 	resp, err := c.http.Do(req)
 	if err != nil {
-		return Lookup{}, err
+		return Lookup{}, fmt.Errorf("%w: %v", ErrUnavailable, err)
 	}
 	defer resp.Body.Close()
 	switch resp.StatusCode {
@@ -90,6 +92,9 @@ func (c *Client) Get(ctx context.Context, reference string) (Lookup, error) {
 	case http.StatusNotFound:
 		return Lookup{}, ErrNotFound
 	default:
+		if resp.StatusCode >= 500 {
+			return Lookup{}, fmt.Errorf("%w: answered %d", ErrUnavailable, resp.StatusCode)
+		}
 		return Lookup{}, fmt.Errorf("supplier answered %d", resp.StatusCode)
 	}
 	var raw map[string]json.RawMessage
@@ -122,4 +127,22 @@ const NoRecordCode = "supplier_no_record"
 // `apikit.WriteJSON(w, http.StatusNotFound, supplier.NoRecordBody())` when `errors.Is(err, ErrNotFound)`.
 func NoRecordBody() map[string]string {
 	return map[string]string{"error": "the supplier has no record for that reference", "code": NoRecordCode}
+}
+
+// ErrUnavailable is the supplier itself failing to answer: it timed out, refused the connection or
+// answered a 5xx. It is the supplier's fault, not the app's. A decode failure, a missing field or a
+// bug in the route is NOT this: those stay plain errors (a 500), so a walk fails on them.
+var ErrUnavailable = errors.New("supplier unavailable")
+
+// UnavailableCode is the "code" an app route puts in the JSON body of its answer when the supplier
+// was unavailable: {"error": "...", "code": "supplier_unavailable"}. The journey tests read it (with
+// supplier_no_record) to record a guessed input the supplier could not answer as unverified; any
+// other error, such as a plain 500, fails the walk.
+const UnavailableCode = "supplier_unavailable"
+
+// UnavailableBody is that body. A route does
+// `apikit.WriteJSON(w, http.StatusBadGateway, supplier.UnavailableBody())` when
+// `errors.Is(err, ErrUnavailable)`.
+func UnavailableBody() map[string]string {
+	return map[string]string{"error": "the supplier did not answer", "code": UnavailableCode}
 }

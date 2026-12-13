@@ -1,7 +1,7 @@
 // Starting point (test-playwright). Run with `npm run unit` from web/tests.
 import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
-import { SUPPLIER_NO_RECORD_CODE, skipIfGuessedInputUnanswered, supplierTestInput, supplierTestInputWithKind } from "../helpers/supplier-input.ts";
+import { SUPPLIER_NO_RECORD_CODE, SUPPLIER_UNAVAILABLE_CODE, skipIfGuessedInputUnanswered, supplierTestInput, supplierTestInputWithKind } from "../helpers/supplier-input.ts";
 
 const KEY = "ALBITOR_JOURNEY_SUPPLIER_INPUTS";
 afterEach(() => {
@@ -41,24 +41,31 @@ describe("supplierTestInputWithKind", () => {
 		assert.deepEqual(supplierTestInputWithKind("c", "F"), { input: "3", kind: "guessed" });
 		assert.deepEqual(supplierTestInputWithKind("d", "F"), { input: "4", kind: "guessed" });
 	});
-	it("never skips a route 404, with or without a wrong code", () => {
+	it("never skips an answer without a supplier-side code: a route 404, a plain 500", () => {
 		for (const answer of [
 			{ noRecord: true, status: 404 },
 			{ noRecord: true, status: 404, code: "not_found" },
-			{ error: true, status: 404, code: SUPPLIER_NO_RECORD_CODE },
+			{ error: true, status: 500 },
+			{ error: true, status: 500, code: "internal" },
+			{ error: true },
 		]) {
 			let skipped = false;
 			skipIfGuessedInputUnanswered(() => { skipped = true; }, "v", { kind: "guessed" }, answer);
 			assert.equal(skipped, false, JSON.stringify(answer));
 		}
 	});
-	it("skips the app's documented no-record 404 for a guessed input only", () => {
-		const answer = { noRecord: true, status: 404, code: SUPPLIER_NO_RECORD_CODE };
-		let skipped = false;
-		assert.equal(skipIfGuessedInputUnanswered(() => { skipped = true; }, "v", { kind: "guessed" }, answer), true);
-		assert.equal(skipped, true);
-		for (const kind of ["documented", "verified"] as const) {
-			assert.equal(skipIfGuessedInputUnanswered(() => { throw new Error("skipped"); }, "v", { kind }, answer), false);
+	it("skips the supplier-side codes for a guessed input only, naming the code", () => {
+		for (const [status, code, words] of [
+			[404, SUPPLIER_NO_RECORD_CODE, "found no record"],
+			[502, SUPPLIER_UNAVAILABLE_CODE, "was unavailable"],
+		] as const) {
+			const reasons: string[] = [];
+			assert.equal(skipIfGuessedInputUnanswered((_, r) => reasons.push(r), "v", { kind: "guessed" }, { status, code }), true);
+			assert.equal(reasons.length, 1);
+			assert.equal(reasons[0], `guessed supplier input unanswered: ${code}: v ${words}, so this path is unverified`);
+			for (const kind of ["documented", "verified"] as const) {
+				assert.equal(skipIfGuessedInputUnanswered(() => { throw new Error("skipped"); }, "v", { kind }, { status, code }), false);
+			}
 		}
 	});
 	it("keeps a verified kind, which never skips", () => {
@@ -66,7 +73,7 @@ describe("supplierTestInputWithKind", () => {
 		const got = supplierTestInputWithKind("v", "F");
 		assert.deepEqual(got, { input: "5", kind: "verified" });
 		let skipped = false;
-		skipIfGuessedInputUnanswered(() => { skipped = true; }, "v", got, { noRecord: true });
+		skipIfGuessedInputUnanswered(() => { skipped = true; }, "v", got, { code: SUPPLIER_NO_RECORD_CODE });
 		assert.equal(skipped, false);
 	});
 	it("treats the fixture fallback as documented", () => {
@@ -77,51 +84,41 @@ describe("supplierTestInputWithKind", () => {
 });
 
 describe("skipIfGuessedInputUnanswered", () => {
-	const run = (
-		kind: "documented" | "guessed",
-		answer: { noRecord?: boolean; error?: boolean; status?: number },
-	) => {
+	const run = (kind: "documented" | "guessed", answer: { status?: number; code?: string; error?: boolean }) => {
 		const calls: [boolean, string][] = [];
 		const skipped = skipIfGuessedInputUnanswered((c, r) => calls.push([c, r]), "mot", { kind }, answer);
 		return { skipped, calls };
 	};
-	it("skips a guessed input that got no record or an error, naming the supplier", () => {
-		for (const answer of [{ noRecord: true }, { error: true }]) {
-			const { skipped, calls } = run("guessed", answer);
+	it("skips a guessed input the supplier did not answer, naming the supplier and starting with the prefix", () => {
+		for (const code of [SUPPLIER_NO_RECORD_CODE, SUPPLIER_UNAVAILABLE_CODE]) {
+			const { skipped, calls } = run("guessed", { code });
 			assert.equal(skipped, true);
-			assert.equal(calls.length, 1);
 			assert.equal(calls[0][0], true);
-			assert.match(calls[0][1], /mot /);
-			assert.match(calls[0][1], /^guessed supplier input unanswered: /);
+			assert.match(calls[0][1], /^guessed supplier input unanswered: supplier_\w+: mot /);
 			assert.match(calls[0][1], /unverified/);
 		}
 	});
 	it("lets a documented input fail", () => {
-		for (const answer of [{ noRecord: true }, { error: true }]) {
-			const { skipped, calls } = run("documented", answer);
+		for (const code of [SUPPLIER_NO_RECORD_CODE, SUPPLIER_UNAVAILABLE_CODE]) {
+			const { skipped, calls } = run("documented", { code });
 			assert.equal(skipped, false);
 			assert.equal(calls.length, 0);
 		}
 	});
-	it("skips when both noRecord and error are set, naming the error", () => {
-		const { skipped, calls } = run("guessed", { noRecord: true, error: true });
-		assert.equal(skipped, true);
-		assert.match(calls[0][1], /answered an error/);
-	});
-	it("never skips a rejected credential (401/403)", () => {
+	it("never skips a rejected credential (401/403), even with a code", () => {
 		for (const status of [401, 403]) {
-			const { skipped, calls } = run("guessed", { error: true, status });
-			assert.equal(skipped, false, String(status));
-			assert.equal(calls.length, 0);
+			assert.equal(run("guessed", { status, code: SUPPLIER_UNAVAILABLE_CODE }).skipped, false, String(status));
 		}
-		assert.equal(run("guessed", { error: true, status: 503 }).skipped, true);
+	});
+	it("does not skip a 500 the app gave, which is the app's own fault", () => {
+		assert.equal(run("guessed", { error: true, status: 500 }).skipped, false);
 	});
 	it("reads a documented kind from a real env entry and does not skip it", () => {
 		process.env[KEY] = JSON.stringify({ mot: { input: "AB12CDE", source: "https://x.test", kind: "documented" } });
 		const input = supplierTestInputWithKind("mot", "F");
 		assert.equal(input.kind, "documented");
 		const calls: unknown[] = [];
-		assert.equal(skipIfGuessedInputUnanswered((c, r) => calls.push([c, r]), "mot", input, { noRecord: true }), false);
+		assert.equal(skipIfGuessedInputUnanswered((c, r) => calls.push([c, r]), "mot", input, { code: SUPPLIER_NO_RECORD_CODE }), false);
 		assert.equal(calls.length, 0);
 	});
 	it("does nothing when the supplier answered", () => {

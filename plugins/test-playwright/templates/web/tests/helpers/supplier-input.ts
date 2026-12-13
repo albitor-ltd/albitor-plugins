@@ -48,37 +48,39 @@ export function supplierTestInputWithKind(
 // the journey as unverified (never a failed walk, never a finding against the app). Do not change.
 export const SKIP_REASON_PREFIX = "guessed supplier input unanswered:";
 
-// The `code` an app built from the api-go plugin puts in the JSON body of its own 404 when the
-// supplier said there is no such record: `{"error": "...", "code": "supplier_no_record"}`. A 404
-// without it is a route that is not there.
+// The `code`s an app built from the api-go plugin puts in the JSON body of its own answer when the
+// SUPPLIER could not give one: `{"error": "...", "code": "supplier_no_record"}` (a 404: no such
+// record) or `{"error": "...", "code": "supplier_unavailable"}` (the supplier timed out, refused or
+// answered a 5xx). These are the only two answers a guessed input may skip on.
 export const SUPPLIER_NO_RECORD_CODE = "supplier_no_record";
+export const SUPPLIER_UNAVAILABLE_CODE = "supplier_unavailable";
 
-// The answer of a live supplier lookup. `noRecord`: the supplier said there is no such record.
-// `error`: the supplier failed (a server or availability error) only. A rejected credential
-// (401/403) and a missing route (a bare 404 on the app's own route) are wiring faults, not an
-// unanswered guess: pass the route's HTTP `status` when you have it and the helper never skips
-// them, so they fail. The one 404 that skips is the app's documented no-record answer: pass
-// `status: 404` with `code` read from the response's JSON body, and it skips only when `code` is
-// SUPPLIER_NO_RECORD_CODE and `noRecord` is set. Set `noRecord` only for the supplier's own
-// no-record answer.
+// The app's answer to a live supplier lookup, read from the response the screen got. `code` is the
+// `code` in the response's JSON body (any status); `status` is the HTTP status. The helper skips
+// ONLY when `code` is a supplier-side code above. A plain 500 or any other error answer has no such
+// code, so it is the app's own fault and the walk fails (and becomes a finding); so does a rejected
+// credential (401/403) or a bare 404 on the app's own route. `noRecord` and `error` are the
+// screen's own flags and are ignored: a screen that says "error" proves nothing about who failed.
 export type SupplierAnswer = { noRecord?: boolean; error?: boolean; status?: number; code?: string };
 
-// Call right after the supplier-backed step, with the screen's answer. When the input was only
-// guessed and the supplier found no record or errored, the test is skipped with a reason naming
-// the supplier: the platform's walk then records the journey as unverified, never a pass and
-// never an app failure. A documented input (or the journey's own fixture), an auth rejection
-// (401/403) and a 404 that does not carry the no-record code are left to fail. Returns true when
-// it skipped; the caller passes `test.skip` so this helper imports nothing.
+// Call right after the supplier-backed step, with the response's `status` and body `code`. When the
+// input was only guessed and the app answered with a supplier-side code, the test is skipped with
+// a reason that opens with the code: `guessed supplier input unanswered: supplier_no_record: <serviceId>
+// found no record, so this path is unverified` or `... supplier_unavailable: <serviceId> was unavailable,
+// so this path is unverified`. The platform's walk then records the journey
+// as unverified, never a pass and never an app failure. A documented input (or the journey's own
+// fixture), an auth rejection (401/403) and any answer without a supplier-side code are left to
+// fail. Returns true when it skipped; the caller passes `test.skip` so this helper imports nothing.
 export function skipIfGuessedInputUnanswered(
 	skip: (condition: boolean, reason: string) => void,
 	serviceId: string,
 	input: { kind: SupplierInputKind },
 	answer: SupplierAnswer,
 ): boolean {
-	if (input.kind !== "guessed" || !(answer.noRecord || answer.error)) return false;
+	if (input.kind !== "guessed") return false;
 	if (answer.status === 401 || answer.status === 403) return false;
-	if (answer.status === 404 && !(answer.noRecord && answer.code === SUPPLIER_NO_RECORD_CODE)) return false;
-	const what = answer.error ? "answered an error" : "found no record";
-	skip(true, `${SKIP_REASON_PREFIX} ${serviceId} ${what}, so this path is unverified`);
+	if (answer.code !== SUPPLIER_NO_RECORD_CODE && answer.code !== SUPPLIER_UNAVAILABLE_CODE) return false;
+	const what = answer.code === SUPPLIER_UNAVAILABLE_CODE ? "was unavailable" : "found no record";
+	skip(true, `${SKIP_REASON_PREFIX} ${answer.code}: ${serviceId} ${what}, so this path is unverified`);
 	return true;
 }
