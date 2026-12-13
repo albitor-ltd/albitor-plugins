@@ -8,6 +8,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ### Changed
 
+- `api-go` `0.17.0`, `test-playwright` `0.15.0`, `data-dynamodb` `0.6.0` (Refs
+  albitor-ltd/albitor#5758; tags follow the merge). Supplier outages are no longer confused with app
+  faults, and a walk's data no longer collides with real keys. `api-go` adds the
+  `supplier_unavailable` error code (`supplier.ErrUnavailable`, `UnavailableCode`,
+  `UnavailableBody()`) beside `supplier_no_record`. `skipIfGuessedInputUnanswered` skips ONLY on a
+  response `code` of `supplier_no_record` or `supplier_unavailable` (reason: `guessed supplier input
+  unanswered: supplier_no_record: <service> found no record, so this path is unverified`, or the
+  same with `supplier_unavailable: <service> was unavailable`); a plain 500 now fails the walk. The screen's
+  `noRecord`/`error` flags are ignored. `data-dynamodb` adds `store.Namespaced` (applied by
+  `store.Open`): a scoped caller's records are written at the sort key plus `#~<scope>`, so a walk
+  never holds a real record's unique key or a shared counter; the marker is invisible to callers.
+  The "hidden record still holds its key" behaviour is gone; the conformance case is rewritten.
+
 - `test-playwright` `0.13.1` (Refs albitor-ltd/albitor#5751; tag follows the merge): `browserSignIn`
   decides hosted vs in-app by host first, after the page has gone idle (a foreign host is hosted
   only on Cognito's own username field, never on an "Email" label), clears the identity provider's

@@ -64,18 +64,20 @@ test("browse the claims", async ({ page, fixtureScope }) => {
   `supplierTestInputWithKind(serviceId, fallback)` returns `{input, kind}` (absent kind is
   `guessed`; the journey's own fallback is `documented`). A guessed input the live supplier answers
   with no record or an error says nothing about the app: right after that step call
-  `skipIfGuessedInputUnanswered(test.skip, serviceId, input, {noRecord, error, status, code})`,
-  with `status` and `code` read from the same response as the screen's answer, which skips the
-  test with a reason naming the supplier, so the walk records the journey as unverified (never a
-  pass, never an app failure). Every step seeded by a supplier input goes through this pair: never
-  take the value from plain `supplierTestInput` and hard-assert a 200 or a result on the answer, which
-  fails the walk when a guessed input gets no record. `verified` (a value confirmed live) is held
-  like `documented`. `error` means a supplier server or availability failure only: a
-  rejected credential (401/403) or a bare 404 on the app's own route is a real wiring fault, pass
-  its `status` and it fails. The app's own documented no-record answer (api-go: 404 with JSON
-  `{"code": "supplier_no_record"}`) is the one 404 that skips: pass `noRecord: true`, `status: 404`
-  and `code` read from that body (capture the response with `page.waitForResponse`); any other 404
-  fails. A
+  `skipIfGuessedInputUnanswered(test.skip, serviceId, input, {status, code})`,
+  with `status` and `code` read from the same response (its HTTP status and the JSON body's `code`;
+  capture it with `page.waitForResponse`), which skips the test with a reason naming the supplier
+  and the code, so the walk records the journey as unverified (never a pass, never an app failure).
+  The reason opens with the code: `guessed supplier input unanswered: supplier_no_record:
+  <serviceId> found no record, so this path is unverified` or `guessed supplier input unanswered:
+  supplier_unavailable: <serviceId> was unavailable, so this path is unverified`. Every step seeded by a supplier input goes
+  through this pair: never take the value from plain `supplierTestInput` and hard-assert a 200 or a
+  result on the answer, which fails the walk when a guessed input gets no record. `verified` (a
+  value confirmed live) is held like `documented`. It skips ONLY on a supplier-side `code`: the
+  app's own `supplier_no_record` (api-go: 404) or `supplier_unavailable` (api-go: the supplier
+  timed out, refused or answered 5xx). Anything else fails the walk and becomes a finding: a plain
+  500 (a decode failure, a bug in the app), a rejected credential (401/403), a bare 404 on the
+  app's own route. The screen's own `noRecord`/`error` flags are ignored. A
   documented input that fails is a real failure: do not skip it. This is not an either-branch
   pass: a skip is never green, and it applies only to a guessed input, never to a controlled one.
 - **Seed through the app's API with `fixtureScope`**, which deletes exactly what the test created

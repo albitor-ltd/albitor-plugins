@@ -134,10 +134,24 @@ needs no code for it:
 - A record created under a scope is stamped with `Scope` and `ExpiresAt` (24 hours on,
   `store.FixtureTTL`). Every other caller sees it as absent: `Get` and a write answer `ErrNotFound`,
   `Query` skips it. The walk itself sees its own records beside the real ones.
-- A hidden record still holds its key until it expires: an ordinary `Create` at that key answers
-  `ErrExists` (409), and a revision-checked `Delete` of it answers `ErrNotFound`. DynamoDB TTL
-  deletes up to about 48 hours after `expires_at`, so a unique key a walk used can stay taken for
-  that long. Do not derive a real record's key from a value a walk is likely to reuse.
+- **A walk's record never holds a real key.** `store.Namespaced` (which `store.Open` applies) writes
+  every record a scoped caller creates at its sort key plus `#~<scope>`, so the key is the walk's
+  own: a unique key, a reference number or a counter row a walk created cannot make a real user's
+  (or another walk's) `Create` answer `ErrExists`, and the other way round. The marker never shows:
+  `Get`, `Replace`, `Delete` and `Query` take and return the plain sort key. A walk reads its own row
+  first and falls back to the ordinary one, so it still sees and edits real data. A walk's `Query`
+  can list a logical key twice (its own row and the real one). Only a store you build with
+  `NewMemory()` or `NewDynamoDB()` directly skips this: wrap it in `store.Namespaced`.
+- **Keys the app builds itself.** The store namespaces what it writes, nothing else. If the app
+  enforces uniqueness another way (a `Query` then a compare on a field, a key kept in a process map,
+  a number worked out from a count), a walk meets the real record's value. Put `apikit.FixtureScope(ctx)`
+  into that value or key when it is not "" (for example the registration `VE66DDU` becomes
+  `VE66DDU` plus the scope), or move the rule onto a `Create` at a key so the store enforces it.
+- **A shared counter** (next reference number, a running total) is one row read and replaced through
+  the store like any other. Keep it that way: a walk then edits the real counter (its `Replace`
+  falls back to the ordinary row, so numbers simply skip) and never holds the real counter's key.
+  Do not `Create` the counter row at start-up from a request: seed it unscoped, or create it when
+  absent and treat `ErrExists` as "already there", never as a failure.
 - The table has TTL on `expires_at`, so DynamoDB deletes the rows. A record with no `expires_at` is
   never touched.
 - `Replace` keeps the stored row's scope (it is an update, not a rewrite), so a walk that edits a

@@ -29,7 +29,7 @@ func TestOpenLocalRunUsesMemory(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := s.(*Memory); !ok {
+	if _, ok := unwrap(s).(*Memory); !ok {
 		t.Fatalf("local run opened %T, want *Memory", s)
 	}
 }
@@ -39,7 +39,7 @@ func TestOpenDeployedUsesDynamoDB(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	d, ok := s.(*DynamoDB)
+	d, ok := unwrap(s).(*DynamoDB)
 	if !ok {
 		t.Fatalf("deployed run opened %T, want *DynamoDB", s)
 	}
@@ -63,7 +63,7 @@ func TestOpenRefusesToFallBackToMemory(t *testing.T) {
 		if err == nil {
 			t.Errorf("%s: opened %T, want an error", name, s)
 		}
-		if _, isMem := s.(*Memory); isMem {
+		if _, isMem := unwrap(s).(*Memory); isMem {
 			t.Errorf("%s: fell back to memory", name)
 		}
 	}
@@ -93,7 +93,7 @@ func TestOpenIgnoresEndpointOverrideOnALambda(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if d := s.(*DynamoDB); d.endpoint != "https://dynamodb.eu-west-2.amazonaws.com" {
+	if d := unwrap(s).(*DynamoDB); d.endpoint != "https://dynamodb.eu-west-2.amazonaws.com" {
 		t.Errorf("a deployed function honoured the override: %s", d.endpoint)
 	}
 	// Even a hostile value is ignored there, not rejected: nothing in the environment can steer it.
@@ -108,4 +108,13 @@ func TestOpenRefusesABadLogicalName(t *testing.T) {
 			t.Errorf("Open(%q) accepted", name)
 		}
 	}
+}
+
+// unwrap returns the adapter Open wrapped in Namespaced.
+func unwrap(s Store) Store {
+	n, ok := s.(namespaced)
+	if !ok {
+		return s
+	}
+	return n.Store
 }

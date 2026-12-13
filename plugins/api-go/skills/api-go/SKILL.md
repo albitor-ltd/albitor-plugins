@@ -528,6 +528,13 @@ Worked example in `examples/api/internal/supplier/` (copy to the same path; stan
   Never a bare 404, never 200 with an empty body: the journey tests (test-playwright's
   `skipIfGuessedInputUnanswered`) read `code` to record a guessed input with no record as unverified,
   and fail any other 404 as a missing route.
+- **The supplier being down is one documented answer too.** When the supplier itself timed out,
+  refused the connection or answered a 5xx (`ErrUnavailable`), the route answers 502 with
+  `supplier.UnavailableBody()`: `{"error": "...", "code": "supplier_unavailable"}`. Only that, and
+  `supplier_no_record`, are supplier-side codes the journey tests may record as unverified. Anything
+  that is the app's own fault (a body that will not decode, a missing field, a bug) is a plain
+  error and a 500 with no such code: the walk fails on it and it becomes a finding. Never put
+  `supplier_unavailable` on a decode failure to make a walk pass.
 - **Fixtures are honest.** A local fixture for the supplier's answer is the supplier's documented
   response, field for field, and nothing else: no field added to make a test or a screen pass. If
   the app needs a value the documented response lacks, report that gap; do not invent the field.

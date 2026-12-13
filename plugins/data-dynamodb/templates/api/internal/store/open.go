@@ -41,6 +41,8 @@ func TableEnv(logical string) string {
 //   - Otherwise the DynamoDB adapter, which needs ALBITOR_TABLE_<NAME>, the
 //     region and the execution role's credentials, and refuses to start
 //     without them. Missing AWS configuration never selects the fake.
+//
+// Either adapter comes wrapped in Namespaced, so a platform walk's keys never collide with real ones.
 func Open(getenv func(string) string, logical string) (Store, error) {
 	if !logicalRE.MatchString(logical) {
 		return nil, fmt.Errorf("store: %q is not a table name", logical)
@@ -55,7 +57,7 @@ func Open(getenv func(string) string, logical string) (Store, error) {
 		if table != "" {
 			return nil, fmt.Errorf("store: ALBITOR_LOCAL=1 beside %s; a local run uses no table", TableEnv(logical))
 		}
-		return NewMemory(), nil
+		return Namespaced(NewMemory()), nil
 	}
 	if table == "" {
 		return nil, fmt.Errorf("store: %s is not set; the app cannot start without its table", TableEnv(logical))
@@ -66,7 +68,7 @@ func Open(getenv func(string) string, logical string) (Store, error) {
 	if env(lambdaMarker) != "" {
 		endpoint = ""
 	}
-	return NewDynamoDB(DynamoDBConfig{
+	d, err := NewDynamoDB(DynamoDBConfig{
 		Table:           table,
 		Region:          env("AWS_REGION"),
 		Endpoint:        endpoint,
@@ -74,4 +76,8 @@ func Open(getenv func(string) string, logical string) (Store, error) {
 		SecretAccessKey: env("AWS_SECRET_ACCESS_KEY"),
 		SessionToken:    env("AWS_SESSION_TOKEN"),
 	})
+	if err != nil {
+		return nil, err
+	}
+	return Namespaced(d), nil
 }
