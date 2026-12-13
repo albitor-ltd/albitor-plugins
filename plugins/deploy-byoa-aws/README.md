@@ -147,8 +147,11 @@ their two group memberships are re-ensured. Missing parameters are a warning and
 `owner_status=absent`, never a failure. `owner_status` (`seeded|exists|absent|skipped_open`) is a
 separate output and a separate, additive key on the receipt; `seed_status` keeps its values.
 `verifier-b@albitor-verify.invalid` is a second verifier (`ALBITOR_VERIFIER_B_ACCOUNT_PASSWORD`,
-permanent password, no group) for cross-account isolation checks; its absence is a warning only. The
-demo, verifier and verifier-b accounts never join the user-admin group.
+permanent password) for cross-account and other-role isolation checks; its absence is a warning
+only. It is never an admin: it joins the lowest declared non-manage role (the last of `groups` that
+is neither the admin nor the user-admin group), or no group when the app declares none, and claims
+no role in `seeded_roles`. The demo, verifier and verifier-b accounts never join the user-admin
+group.
 
 **People administration.** When `sign_up` is `invite_only` the `auth` module creates the user-admin
 group (`user_admin_group`, default `user-admins`; the function is handed it as

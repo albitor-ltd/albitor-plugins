@@ -620,8 +620,8 @@ func TestSeedPlatformAccountsOpenModeSeedsNoOwner(t *testing.T) {
 	}
 }
 
-// verifier-b is the second verifier identity: a permanent password, in no group, and its absence
-// never changes seed_status.
+// verifier-b is the second verifier identity: a permanent password, in no group when the app
+// declares no lower role than the admin group, and its absence never changes seed_status.
 func TestSeedPlatformAccountsSeedsVerifierBWithoutAGroup(t *testing.T) {
 	files := map[string]string{"params/ALBITOR_VERIFIER_B_ACCOUNT_PASSWORD": "vb-Pw-0123456789"}
 	for k, v := range bothPasswords {
@@ -641,6 +641,44 @@ func TestSeedPlatformAccountsSeedsVerifierBWithoutAGroup(t *testing.T) {
 	r = runScript(t, "seed-platform-accounts.sh", bothPasswords, testPool, testSegment, "admin")
 	if r.err != nil || r.out != "seed_status=seeded\nseeded_roles=admin" {
 		t.Errorf("a missing verifier-b changed the status: %v %q", r.err, r.out)
+	}
+}
+
+// verifier-b is the second identity for "another role is refused" specs (albitor-ltd/albitor#5758),
+// so it is never an admin: it joins the lowest declared role that manages nobody (the last group
+// in the list that is neither the admin group nor the user-admin group), and claims no role in
+// seeded_roles.
+func TestSeedPlatformAccountsPutsVerifierBInTheLowestNonManageRole(t *testing.T) {
+	files := map[string]string{"params/ALBITOR_VERIFIER_B_ACCOUNT_PASSWORD": "vb-Pw-0123456789"}
+	for k, v := range bothPasswords {
+		files[k] = v
+	}
+	cases := []struct {
+		name, roles, userAdmin, want string
+	}{
+		{"last non-admin", "admin,reviewer,viewer", "", "verifier-b@albitor-verify.invalid viewer"},
+		{"user-admin group skipped", "admin,reviewer,staff", "staff", "verifier-b@albitor-verify.invalid reviewer"},
+		{"admin listed last", "reviewer,admin", "", "verifier-b@albitor-verify.invalid reviewer"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			r := runScript(t, "seed-platform-accounts.sh", files, testPool, testSegment, "admin", tc.roles, "invite_only", tc.userAdmin)
+			groups := r.read(t, "groups")
+			if !strings.Contains(groups, tc.want+"\n") {
+				t.Errorf("groups = %q, want a line %q", groups, tc.want)
+			}
+			if strings.Contains(groups, "verifier-b@albitor-verify.invalid admin") {
+				t.Errorf("verifier-b joined the admin group: %q", groups)
+			}
+			if strings.Contains(groups, "verifier-b@albitor-verify.invalid "+tc.userAdmin) && tc.userAdmin != "" {
+				t.Errorf("verifier-b joined the user-admin group: %q", groups)
+			}
+		})
+	}
+	// Only the admin group declared: there is no lower role, so verifier-b holds none.
+	r := runScript(t, "seed-platform-accounts.sh", files, testPool, testSegment, "admin", "admin")
+	if strings.Contains(r.read(t, "groups"), "verifier-b") {
+		t.Errorf("verifier-b joined a group with no lower role: %q", r.read(t, "groups"))
 	}
 }
 
