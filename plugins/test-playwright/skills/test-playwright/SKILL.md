@@ -279,9 +279,10 @@ A spec proving one account cannot read or change another's records needs a secon
 issuer alone: that skips on every deployed run and the journey is handed over unverified.
 
 - **Local:** bob's bearer from the local issuer (`appAuthHeaders` is alice's).
-- **Deployed:** the platform's seeded verifier-b. Its sign-in saves a browser session; the helper
-  reads the ID token out of that session cookie and sends it as `Authorization: Bearer`, which wins
-  over the primary's cookie on the same `request`.
+- **Deployed:** the platform's seeded verifier-b, which holds the lowest declared role that does
+  not manage people (never the admin group; no group when the app declares no lower role). Its
+  sign-in saves a browser session; the helper reads the ID token out of that session cookie and
+  sends it as `Authorization: Bearer`, which wins over the primary's cookie on the same `request`.
 - **Neither:** the test skips with `no second signed-in identity: this run has neither the local
   issuer (bob) nor a verifier-b session`. A walk reads that as unverified, not as a pass.
 
@@ -301,7 +302,11 @@ test("refuses another account's claim", async ({ request, fixtureScope, appAuthH
 });
 ```
 
-Assert the one status the API gives; do not accept either of two. For a browser check as the second
+Because verifier-b is not an admin, it is also the identity for "another role is refused"
+assertions: a screen or endpoint only the admin role may use answers it 403 on a deployed walk.
+Write refusal tests with `secondIdentityHeaders`, not with the primary (which is the admin); when
+the app declares only the admin role, verifier-b holds no role and is refused the same way. Assert
+the one status the API gives; do not accept either of two. For a browser check as the second
 person, load `VERIFIER_B_STORAGE_STATE` into a second context (`hasVerifierBSession()` guards it).
 
 ## Running

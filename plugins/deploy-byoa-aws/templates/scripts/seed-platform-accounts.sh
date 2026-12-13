@@ -57,9 +57,14 @@
 # nothing is seeded (owner_status=skipped_open); the owner joins the admin group and, to use the
 # People screen, the <user-admin-group> (no other account is ever put in it); anyone may register. A <sign-up> of "" (an older
 # caller) seeds no owner and writes no owner_status. The platform's second verifier, verifier-b,
-# is seeded exactly like the verifier (permanent password, in no group) from
+# is seeded like the verifier (permanent password) from
 #   /albitor/apps/<secrets segment>/secrets/ALBITOR_VERIFIER_B_ACCOUNT_PASSWORD
-# so cross-account isolation can be proved; its absence is a warning only and not a seed_status.
+# so cross-account and other-role isolation can be proved; its absence is a warning only and not a
+# seed_status. It is never an admin: it joins the LOWEST declared non-manage role, the last group
+# in <roles> that is neither <admin-group> nor <user-admin-group> (the order of the list runs from
+# most to least privileged), so a spec that signs in as verifier-b is refused what a lower role is
+# refused. With no such role it holds no group. It claims no role in seeded_roles (the role's own
+# account does).
 #
 # The seeded group. Every fixture account above (demo, verifier, verifier-b and each role's) is also
 # added to the pool's reserved group platform-seeded, which the auth-cognito API reads to exempt them
@@ -177,7 +182,9 @@ seeded_role_accounts=()
 
 # seed_account <label> <short name> <username> <parameter name> <display name> <group> <track>
 # <group> is the one group the account joins ("" for none). <track> is "yes" for the demo and the
-# verifier, whose absence is a seed_status; a role account's absence is only a warning.
+# verifier, whose absence is a seed_status; "no" for a role account, whose absence is only a
+# warning and whose group is a seeded role; "b" for verifier-b: a warning only, and its group is
+# not a seeded role.
 seed_account() {
   local label="$1" short="$2" username="$3" param_name="$4" display_name="${5:-}" group="${6:-}" track="${7:-yes}"
   local param="/albitor/apps/${secrets_segment}/secrets/${param_name}"
@@ -255,7 +262,7 @@ json.dump({
     fi
     if [ "$track" = "yes" ]; then
       added_to_group+=("$short")
-    else
+    elif [ "$track" = "no" ]; then
       seeded_role_accounts+=("$group")
     fi
     echo "the ${label} is in the ${group} group"
@@ -362,7 +369,15 @@ json.dump({
 status=0
 seed_account "demo account" demo "$demo_username" ALBITOR_DEMO_ACCOUNT_PASSWORD "$demo_display_name" "$admin_group" yes || status=1
 seed_account "verifier account" verifier "$verifier_username" ALBITOR_VERIFIER_ACCOUNT_PASSWORD "" "$admin_group" yes || status=1
-seed_account "second verifier account" verifier-b "$verifier_b_username" ALBITOR_VERIFIER_B_ACCOUNT_PASSWORD "" "" no || status=1
+# Verifier-b is the second identity for "another role is refused" specs, so it holds the lowest
+# declared role that does not manage people (never the admin or user-admin group), or none.
+verifier_b_group=""
+for role in ${roles[@]+"${roles[@]}"}; do
+  if [ "$role" != "$admin_group" ] && [ "$role" != "$user_admin_group" ]; then
+    verifier_b_group="$role"
+  fi
+done
+seed_account "second verifier account" verifier-b "$verifier_b_username" ALBITOR_VERIFIER_B_ACCOUNT_PASSWORD "" "$verifier_b_group" b || status=1
 if [ -n "$sign_up" ]; then
   seed_owner || status=1
 fi

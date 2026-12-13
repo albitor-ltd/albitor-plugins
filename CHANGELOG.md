@@ -21,6 +21,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   never holds a real record's unique key or a shared counter; the marker is invisible to callers.
   The "hidden record still holds its key" behaviour is gone; the conformance case is rewritten.
 
+- `deploy-byoa-aws` `0.13.1`, `test-playwright` `0.15.1` (Refs albitor-ltd/albitor#5758; tags follow
+  the merge). The seed puts verifier-b, the second identity on a deployed walk, in the lowest
+  declared non-manage role (the last `groups` entry that is neither the admin nor the user-admin
+  group; none when there is no such role), never the admin group, and it claims no role in
+  `seeded_roles`. test-playwright's docs say `secondIdentityHeaders` is the identity for "another
+  role is refused" assertions. The hosted pipeline does the same (albitor-hosted-pipeline).
+
 - `test-playwright` `0.13.1` (Refs albitor-ltd/albitor#5751; tag follows the merge): `browserSignIn`
   decides hosted vs in-app by host first, after the page has gone idle (a foreign host is hosted
   only on Cognito's own username field, never on an "Email" label), clears the identity provider's
