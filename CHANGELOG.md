@@ -24,6 +24,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   delivered invite-only app whose forgot/reset answer anything but 404 or whose sign-in page links
   `/reset` unconditionally; the skill says outright that invite-only has no self-service reset.
 
+- `test-playwright` `0.15.3`, `auth-cognito` `0.13.6`, `auth-hosted` `0.7.6` (Refs
+  albitor-ltd/albitor#5717; tags follow the merge). New `environmentOnlySkip(test, condition,
+  reason)` (`helpers/environment-skip.ts`) pushes an `environment-only-skip` annotation beside a
+  skip caused purely by the local environment, so the platform classes the local run as could not
+  run and credits the journey from the deployed walk, with no finding. `secondIdentityHeaders`, the
+  auth-cognito local-issuer sign-in test and the auth-hosted local-boot sign-in test use it. Docs:
+  SKILL.md "Environment-only skips" and the journeys README; only for skips the environment forces,
+  never a missing or failing feature.
+
 - `api-go` `0.17.0`, `test-playwright` `0.15.0`, `data-dynamodb` `0.6.0` (Refs
   albitor-ltd/albitor#5758; tags follow the merge). Supplier outages are no longer confused with app
   faults, and a walk's data no longer collides with real keys. `api-go` adds the

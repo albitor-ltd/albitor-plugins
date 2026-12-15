@@ -279,6 +279,17 @@ fails with no error to explain it.
   `test.use({ storageState: EMPTY_STORAGE_STATE })`. Never guard an account spec in a browse app on
   `hasDemoSession()`: the skip reads green and the journey never ran (ADR-0112 section 5).
 
+## Environment-only skips
+
+A skip caused purely by where the test runs (no local user pool, no demo password, no local issuer,
+no identity provider on a local boot) goes through `environmentOnlySkip(test, condition, reason)`
+(`helpers/environment-skip.ts`). It pushes the `environment-only-skip` annotation beside the skip.
+The platform's local verify then reads the journey as "could not run here", raises no finding and
+does not retry, and credits it when the deployed preview walk passes it. **Only for skips caused by
+the environment, never for a failing or missing feature, a screen that does not render or an API
+that does not answer:** an unmarked `test.skip` is the spec's or the app's to mend, and the marker
+would hide a real defect behind a green preview walk.
+
 ## Cross-account specs ("refuses another account's ...")
 
 A spec proving one account cannot read or change another's records needs a second person. Use

@@ -11,6 +11,7 @@
 import { expect, test as base } from "@playwright/test";
 import { expectNoA11yViolations } from "../helpers/a11y";
 import { test as journey } from "../helpers/journey";
+import { environmentOnlySkip } from "../helpers/environment-skip";
 import { isForeignHost } from "../helpers/hosted-signin";
 import { EMPTY_STORAGE_STATE } from "../helpers/storage-state";
 
@@ -54,7 +55,7 @@ base.describe("signed out", () => {
   });
 
   base("on a deployed app, sign-in reaches the real hosted login page, with a form, and is never stubbed", async ({ page, request }) => {
-    base.skip(!deployed, "a local mock boot has no identity provider to reach");
+    environmentOnlySkip(base, !deployed, "environment-only: a local mock boot has no identity provider to reach");
     const me = await request.get("/api/me").catch(() => undefined);
     base.skip(!me || me.status() !== 401, "no API that refuses an anonymous visitor behind /api/me");
 
