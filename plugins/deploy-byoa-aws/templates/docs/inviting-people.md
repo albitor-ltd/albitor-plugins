@@ -29,9 +29,9 @@ person chooses another when they sign in) and **disable** or **re-enable** an ac
 person cannot sign in; nothing they created is deleted. To share the work, promote a second
 people-admin from the same screen, so the app never depends on one person.
 
-The `invite` workflow in this repository's Actions tab refuses to run in an invite-only app, because
-it makes the user pool email the person; use the People screen. It still works if the app lets anyone
-register (`sign_up: open`).
+You can also add a person from the platform. It asks the app, in your own AWS account, to create the
+account, and shows you a temporary password once to give them; nothing else is run from this
+repository. It takes about a minute to appear on the People screen.
 
 ## If you are locked out
 
@@ -39,9 +39,8 @@ Anyone who is not the owner asks an admin to reset their password from **People*
 cannot sign in (a forgotten password, or the account was disabled):
 
 1. On the platform, ask for owner recovery. It shows you a new temporary password once.
-2. In this repository open **Actions**, then the **recover owner** workflow, and **Run workflow**.
-   You need write access to the repository. It runs under the deploy role, sets that temporary
-   password on your account and re-enables it. It prints nothing secret.
+2. Wait about a minute. The app sets that password on your account and re-enables it, from inside
+   your own AWS account; there is nothing to run here.
 3. Sign in with your address and the temporary password, then choose a password of your own.
 
 ## Accounts you did not create

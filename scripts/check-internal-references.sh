@@ -38,6 +38,7 @@ tokens=(
   albitor_journey_ albitor_local albitor_table_ albitor_queue_ albitor_secrets_parameter_prefix
   albitor_role_ __albitor_pending__
   albitor_owner_email albitor_owner_temp_password albitor_verifier_b_account_password
+  albitor_user_request_ albitor_user_result_
   albitor-demo.invalid albitor-verify.invalid albitor-role.invalid
   albitor_services_url albitor_bucket_ albitor_objects_path_
   '<!-- albitor:home-stub -->'

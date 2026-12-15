@@ -42,6 +42,9 @@ export TF_IN_AUTOMATION=1
 echo "== terraform fmt"
 terraform fmt -check -recursive "$plugin/modules" "$plugin/templates/infrastructure/aws" "$plugin/tests"
 
+echo "== user-requests handler"
+python3 -I -m unittest discover -s "$plugin/modules/user-requests/tests" -p 'test_*.py'
+
 for dir in "$plugin"/modules/*/; do
   name="$(basename "$dir")"
   echo "== module $name"
@@ -64,7 +67,7 @@ lay_root() {
   cp -R "$plugin/templates/infrastructure/aws/." "$dest/"
   # The backend is configured by the pipeline at init; there is none to reach here.
   rm -f "$dest/backend.tf"
-  sed -i -E "s#\"git::https://github.com/albitor-ltd/albitor-plugins\.git//plugins/deploy-byoa-aws/modules/([a-z]+)\?ref=[^\"]+\"#\"$plugin/modules/\1\"#" "$dest/main.tf"
+  sed -i -E "s#\"git::https://github.com/albitor-ltd/albitor-plugins\.git//plugins/deploy-byoa-aws/modules/([a-z-]+)\?ref=[^\"]+\"#\"$plugin/modules/\1\"#" "$dest/main.tf"
   if grep -q 'git::' "$dest/main.tf"; then
     echo "error: a module source in main.tf was not rewritten to the local checkout" >&2
     exit 1

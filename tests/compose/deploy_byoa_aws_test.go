@@ -48,7 +48,6 @@ var workflowPaths = []string{
 	"templates/.github/workflows/ci.yml",
 	"templates/.github/workflows/deploy.yml",
 	"templates/.github/workflows/destroy.yml",
-	"templates/.github/workflows/invite.yml",
 }
 
 // TestDeployBYOAWorkflowsPassTheRealLint runs LintWorkflow with the deploy-target policy over each
@@ -188,10 +187,10 @@ func TestDeployBYOAComposes(t *testing.T) {
 	// Deploy plumbing is a starting point: the workflows (still managed, the parser admits no other
 	// mode) and the rendered stack the app owns from the first compose.
 	for _, p := range []string{
-		".github/workflows/ci.yml", ".github/workflows/deploy.yml", ".github/workflows/destroy.yml", ".github/workflows/invite.yml",
+		".github/workflows/ci.yml", ".github/workflows/deploy.yml", ".github/workflows/destroy.yml",
 		"infrastructure/aws/main.tf", "infrastructure/aws/variables.tf", "infrastructure/aws/versions.tf",
 		"infrastructure/aws/backend.tf", "infrastructure/aws/outputs.tf", "infrastructure/aws/.terraform.lock.hcl",
-		"scripts/tf-unlock-stale.sh", "scripts/seed-platform-accounts.sh", "scripts/invite-user.sh",
+		"scripts/tf-unlock-stale.sh", "scripts/seed-platform-accounts.sh",
 	} {
 		if _, ok := res.Files[p]; !ok {
 			t.Errorf("%s is not in the composed tree", p)
@@ -446,36 +445,5 @@ func TestDeployBYOADestroyHonoursThePlatformContract(t *testing.T) {
 	}
 	if strings.Contains(tail, "id-token") {
 		t.Error("the receipt job must hold no cloud identity")
-	}
-}
-
-// TestDeployBYOARecoverOwnerContract pins what makes recover-owner.yml safe to ship: a manual
-// dispatch from the default branch only, the cloud identity on its one job, a temporary password
-// that must have been written within the hour (a stale one is never re-applied) and a password that
-// only ever travels in a request file.
-func TestDeployBYOARecoverOwnerContract(t *testing.T) {
-	body, ok := byoaSubject(t).Tree["templates/.github/workflows/recover-owner.yml"]
-	if !ok {
-		t.Fatal("plugin ships no recover-owner.yml")
-	}
-	s := string(body)
-	for _, want := range []string{
-		"github.event.repository.default_branch",
-		"Parameter.LastModifiedDate",
-		"-gt 3600",
-		"Ask for a new temporary password in the platform first",
-		`"Permanent": False`,
-		"admin-enable-user",
-		"auth_sign_up",
-	} {
-		if !strings.Contains(s, want) {
-			t.Errorf("recover-owner.yml is missing %q", want)
-		}
-	}
-	if n := len(regexp.MustCompile(`(?m)^      id-token: write$`).FindAllString(s, -1)); n != 1 {
-		t.Errorf("id-token: write must be held by one job, found %d", n)
-	}
-	if strings.Contains(s, "echo \"$password") || strings.Contains(s, "RECOVER_PASSWORD=$") {
-		t.Error("recover-owner.yml prints or passes the password on a command line")
 	}
 }

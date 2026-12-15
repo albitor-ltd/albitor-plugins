@@ -354,46 +354,6 @@ func TestSeedPlatformAccountsFailsLoudlyWithoutTheSecretsSegment(t *testing.T) {
 	}
 }
 
-// TestInviteUserSendsOneInvitationAndNeverTouchesAnAccountThatSignedIn.
-func TestInviteUserSendsOneInvitationAndNeverTouchesAnAccountThatSignedIn(t *testing.T) {
-	r := runScript(t, "invite-user.sh", nil, testPool, "Ada.Lovelace@Example.com")
-	if r.err != nil {
-		t.Fatalf("invite failed: %v\n%s", r.err, r.output)
-	}
-	calls := r.read(t, "calls.log")
-	if !strings.Contains(calls, "--desired-delivery-mediums EMAIL") {
-		t.Errorf("the invitation does not name its delivery medium:\n%s", calls)
-	}
-	if !strings.Contains(calls, "admin-create-user") || !strings.Contains(calls, "--username ada.lovelace@example.com") {
-		t.Errorf("the address was not lowercased into one admin-create-user:\n%s", calls)
-	}
-	if strings.Contains(calls, "SUPPRESS") || strings.Contains(calls, "admin-set-user-password") {
-		t.Errorf("an invitation must email a temporary password and set none itself:\n%s", calls)
-	}
-
-	r = runScript(t, "invite-user.sh", map[string]string{"status/ada@example.com": "FORCE_CHANGE_PASSWORD"}, testPool, "ada@example.com")
-	if r.err != nil || !strings.Contains(r.read(t, "calls.log"), "--message-action RESEND --desired-delivery-mediums EMAIL") {
-		t.Errorf("a pending invitation was not resent: %v\n%s", r.err, r.read(t, "calls.log"))
-	}
-
-	r = runScript(t, "invite-user.sh", map[string]string{"status/ada@example.com": "CONFIRMED"}, testPool, "ada@example.com")
-	if r.err != nil || strings.Contains(r.read(t, "calls.log"), "admin-create-user") {
-		t.Errorf("an account that has signed in was touched: %v\n%s", r.err, r.read(t, "calls.log"))
-	}
-}
-
-func TestInviteUserRefusesWhatIsNotAPlainAddress(t *testing.T) {
-	for _, email := range []string{"", "no-at-sign", "a b@example.com", "x@y.com;rm -rf /", "demo@albitor-demo.invalid", "$(id)@example.com", "a@b"} {
-		r := runScript(t, "invite-user.sh", nil, testPool, email)
-		if r.err == nil || r.read(t, "calls.log") != "" {
-			t.Errorf("%q was invited (err %v, calls %q)", email, r.err, r.read(t, "calls.log"))
-		}
-	}
-	if r := runScript(t, "invite-user.sh", nil, "", "ada@example.com"); r.err == nil || r.read(t, "calls.log") != "" {
-		t.Errorf("an app with no pool was invited to: %v", r.err)
-	}
-}
-
 // TestDeployWorkflowSeedsOnlyAfterTheApplyAndOnlyOnDev: the seed needs the pool the apply makes,
 // runs on the build target alone (Albitor's P6), and comes after the bundle ships, so a failed seed
 // cannot leave the new CSP fronting the old shell. The receipt that reports it comes last.
@@ -419,27 +379,6 @@ func TestDeployWorkflowSeedsOnlyAfterTheApplyAndOnlyOnDev(t *testing.T) {
 	}
 	if regexp.MustCompile(`(?i)password`).MatchString(step[strings.Index(step, "run:"):]) {
 		t.Error("the seed step handles a password itself; only the script may")
-	}
-}
-
-// TestInviteWorkflowKeepsTheEmailOutOfAnyScript: the dispatched address reaches the script through
-// the environment only.
-func TestInviteWorkflowKeepsTheEmailOutOfAnyScript(t *testing.T) {
-	sub := byoaSubject(t)
-	s := string(sub.Tree["templates/.github/workflows/invite.yml"])
-	for _, run := range regexp.MustCompile(`(?s)run: \|\n(.*?)\n      - |run: \|\n(.*)$`).FindAllString(s, -1) {
-		if strings.Contains(run, "inputs.") || strings.Contains(run, "github.event") {
-			t.Errorf("a run script reads an input directly:\n%s", run)
-		}
-	}
-	if !strings.Contains(s, `"$INVITE_EMAIL"`) {
-		t.Error("the invite step does not pass the address through the environment")
-	}
-	if strings.Count(s, "\n      id-token: write\n") != 1 || strings.Contains(s, "\npermissions:\n  contents: read\n  id-token") {
-		t.Error("id-token: write must be held by the one job alone")
-	}
-	if !strings.Contains(s, "github.event.repository.default_branch") {
-		t.Error("the invite is not limited to the default branch")
 	}
 }
 

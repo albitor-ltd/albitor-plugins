@@ -5,3 +5,7 @@
 
 # Local Claude session state
 .claude/settings.local.json
+
+# Python bytecode
+__pycache__/
+*.pyc

@@ -37,7 +37,7 @@ plant() {
 plant "a resource tag naming the platform" templates/infrastructure/aws/versions.tf '# Template = "albitor-deploy-byoa-aws"'
 plant "an issue reference in a managed workflow" templates/.github/workflows/deploy.yml '# see #1234'
 plant "an ADR id in a module" modules/site/main.tf '# per ADR-0041'
-plant "the platform's name in a script" templates/scripts/invite-user.sh '# Albitor does this'
+plant "the platform's name in a script" templates/scripts/seed-platform-accounts.sh '# Albitor does this'
 plant "the platform's name in the example tfvars" templates/infrastructure/aws/terraform.tfvars '# set by Albitor'
 plant "a module source line with a comment" templates/infrastructure/aws/main.tf 'x = "git::https://github.com/albitor-ltd/albitor-plugins.git//plugins/p/modules/m?ref=v1" # albitor'
 
