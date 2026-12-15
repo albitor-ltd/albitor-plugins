@@ -89,8 +89,13 @@ trigger, so the API is the gate. A malformed entry closes the API rather than op
 punycode (`xn--`) for an IDN domain. Entries are lower-case; a trailing-dot or look-alike address
 (`example.org.evil.com`) does not match.
 
-- **`invite_only`**: sign-up, confirm, resend, forgot and reset answer 404 `not_found`; the sign-in
-  screen hides those links and `/sign-up`, `/confirm`, `/reset` redirect to `/sign-in`. User administrators
+- **`invite_only`**: sign-up, confirm, resend, forgot and reset answer 404 `not_found`. There is no
+  self-service reset: an administrator resets a password from People. The seeded tests
+  `identity_invite_only_reset_test.go` and `invite-only-reset.test.ts` fail an app that answers
+  forgot or reset otherwise, or links `/reset` from sign-in unconditionally. Defence in depth: a
+  pool that still refuses a reset with `NotAuthorizedException` (`admin_only` recovery) answers 403
+  `reset_unavailable`, never `invalid_credentials`; the sign-in screen hides those links and
+  `/sign-up`, `/confirm`, `/reset` redirect to `/sign-in`. User administrators
   (members of `AUTH_USER_ADMIN_GROUP`, not merely of `AUTH_ADMIN_GROUP`) manage people on `/people`: `GET`/`POST /api/auth/users`,
   `POST /api/auth/users/{disable,enable,reset-password}`. Creating a person calls `AdminCreateUser`
   with `MessageAction=SUPPRESS` and `email_verified=true` and a generated temporary password; nothing

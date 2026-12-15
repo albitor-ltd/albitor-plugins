@@ -4,7 +4,9 @@
 #
 #   scripts/invite-user.sh <user-pool-id> <email>
 #
-# The pool emails the person a username and a temporary password (the default invitation). At their
+# Only for an app that lets anyone register (`sign_up: open`); the invite workflow refuses an
+# invite-only app, whose People screen adds people and shows a one-time password, emailing nothing.
+# Here the pool emails the person a username and a temporary password (the default invitation). At their
 # first sign-in the app asks them to choose a password of their own (auth-cognito answers the
 # NEW_PASSWORD_REQUIRED challenge), so nobody but them ever knows it. Inviting someone the pool
 # already invited, and who has not signed in yet, sends the invitation again with a fresh temporary
@@ -47,7 +49,7 @@ if status="$(aws cognito-idp admin-get-user --user-pool-id "$pool_id" --username
       exit 0
       ;;
     *)
-      echo "${email} already has an account (${status}): nothing changed. They can use Forgot your password on the sign-in page."
+      echo "${email} already has an account (${status}): nothing changed. This script runs only for an open app, where they can use Forgot your password on the sign-in page."
       exit 0
       ;;
   esac

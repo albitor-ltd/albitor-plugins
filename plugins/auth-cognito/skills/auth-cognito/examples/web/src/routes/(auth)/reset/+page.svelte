@@ -1,9 +1,9 @@
 <!-- Two steps on one page: ask for a code,
      then set a new password with it. Keep the data-testid values. -->
 <script lang="ts">
-	import { tick } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import { goto } from '$app/navigation';
-	import { forgot, reset } from '../../../lib/auth/client';
+	import { forgot, getSignUpMode, reset, type SignUpMode } from '../../../lib/auth/client';
 	import { Button, Field } from '../../../lib/kit';
 
 	let email = $state('');
@@ -13,6 +13,13 @@
 	let error = $state('');
 	let busy = $state(false);
 	let alertBox: HTMLElement | undefined = $state();
+
+	// An invite-only pool does not recover passwords itself (recovery is admin_only), so a code is
+	// never sent: say who resets it rather than offer a form that can only fail.
+	let mode = $state<SignUpMode | null>(null);
+	onMount(async () => {
+		mode = await getSignUpMode();
+	});
 
 	// The button is disabled while busy, which drops focus to <body>; a failure takes it back, on the alert.
 	async function fail(message: string) {
@@ -51,7 +58,10 @@
 
 <h1>Reset your password</h1>
 
-{#if !sent}
+{#if mode === 'invite_only'}
+	<p data-testid="reset-admin-only">Ask an administrator to reset your password.</p>
+	<p><a href="/sign-in">Back to sign in</a></p>
+{:else if !sent}
 	<form data-testid="reset-request-form" onsubmit={request} novalidate>
 		<Field
 			label="Email"

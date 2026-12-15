@@ -56,6 +56,19 @@ describe('the sign-in calls', () => {
 		]);
 	});
 
+	it('forgot and reset surface an admin-only refusal as its own code, not invalid credentials', async () => {
+		stubFetch(() =>
+			json(403, { error: 'ask an administrator to reset your password', code: 'reset_unavailable' })
+		);
+		for (const result of [await forgot('a@example.test'), await reset('a@example.test', '1', 'pw')]) {
+			expect(result).toEqual({
+				ok: false,
+				code: 'reset_unavailable',
+				message: 'ask an administrator to reset your password'
+			});
+		}
+	});
+
 	it('answer ok, with the body where there is one', async () => {
 		stubFetch(() => json(201, { confirmation_required: true }));
 		expect(await signUp('a@example.test', 'pw')).toEqual({ ok: true, confirmation_required: true });

@@ -121,7 +121,7 @@ func (a *cognitoAuth) serveAuth(w http.ResponseWriter, r *http.Request, logger *
 		}
 	case "new-password":
 		// The second half of a first sign-in: an invited person signed in with
-		// the temporary password the pool emailed and was asked for their own.
+		// the one-time password an administrator gave them and was asked for their own.
 		var tokens cognitoTokens
 		tokens, cerr = a.respondNewPassword(r.Context(), email, body.Password, body.Session)
 		if cerr == nil {
@@ -172,6 +172,9 @@ func (a *cognitoAuth) serveAuth(w http.ResponseWriter, r *http.Request, logger *
 	}
 	w.WriteHeader(http.StatusNoContent)
 }
+
+// resetUnavailableMessage is what a person sees when the pool does not recover passwords itself.
+const resetUnavailableMessage = "ask an administrator to reset your password"
 
 // selfServiceActions are the calls only a pool that lets people register themselves has.
 var selfServiceActions = map[string]bool{"sign-up": true, "confirm": true, "resend": true, "forgot": true, "reset": true}
@@ -308,6 +311,12 @@ func (a *cognitoAuth) writeCognitoError(w http.ResponseWriter, r *http.Request, 
 		if action == "new-password" {
 			// The challenge session lapsed (a few minutes) or was never this person's.
 			writeAuthError(w, http.StatusUnauthorized, "session_expired", "that sign-in has expired: sign in again")
+			return
+		}
+		if action == "forgot" || action == "reset" {
+			// A pool whose recovery_mechanism is admin_only refuses a self-service reset with
+			// NotAuthorizedException. That is not a wrong password: say who can reset it.
+			writeAuthError(w, http.StatusForbidden, "reset_unavailable", resetUnavailableMessage)
 			return
 		}
 		writeAuthError(w, http.StatusUnauthorized, "invalid_credentials", "incorrect email or password")

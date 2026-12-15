@@ -13,6 +13,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   `fixtureScope.uniqueName(...)` and remove it in its last step, so repeated walks stop leaving
   identical rows in the deployed data (and in the guide's screenshots).
 
+- `auth-cognito` `0.13.5`, `deploy-byoa-aws` `0.13.2` (Refs albitor-ltd/albitor#5838; tags follow
+  the merge). A pool with `recovery_mechanism = admin_only` (every invite-only app) refuses
+  forgot-password with `NotAuthorizedException`. The kit's API now answers 403 `reset_unavailable`
+  ("ask an administrator to reset your password") on `forgot` and `reset`, never 401
+  `invalid_credentials`; sign-in's own refusal is unchanged. The `/reset` screen says the same in an
+  invite-only app instead of offering a form that can only fail. Generated comments no longer say
+  the pool emails invites in an invite-only app (`invite-user.sh` is for `open` apps only).
+  Enforcement: seeded tests (`identity_invite_only_reset_test.go`, `invite-only-reset.test.ts`) fail a
+  delivered invite-only app whose forgot/reset answer anything but 404 or whose sign-in page links
+  `/reset` unconditionally; the skill says outright that invite-only has no self-service reset.
+
 - `api-go` `0.17.0`, `test-playwright` `0.15.0`, `data-dynamodb` `0.6.0` (Refs
   albitor-ltd/albitor#5758; tags follow the merge). Supplier outages are no longer confused with app
   faults, and a walk's data no longer collides with real keys. `api-go` adds the

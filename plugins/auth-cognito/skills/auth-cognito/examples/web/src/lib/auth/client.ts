@@ -47,8 +47,8 @@ export async function signIn(email: string, password: string): Promise<AuthResul
 }
 
 /**
- * Finishes the first sign-in of an invited person: they signed in with the temporary password the
- * pool emailed, `signIn` answered `new_password_required` with a `session`, and this trades that
+ * Finishes the first sign-in of an invited person: they signed in with the one-time password an
+ * administrator gave them, `signIn` answered `new_password_required` with a `session`, and this trades that
  * session and their own password for the signed-in session cookies.
  */
 export async function newPassword(email: string, password: string, session: string): Promise<AuthResult> {
@@ -67,7 +67,11 @@ export const confirm = (email: string, code: string) => call('confirm', { email,
 /** Emails a new confirmation code. */
 export const resend = (email: string) => call('resend', { email });
 
-/** Starts a password reset: emails a code. */
+/**
+ * Starts a password reset: emails a code. Open apps only: an invite-only app answers 404 (an
+ * administrator resets passwords). `reset_unavailable` is the defence-in-depth answer when a pool
+ * with admin_only recovery still refuses.
+ */
 export const forgot = (email: string) => call('forgot', { email });
 
 /** Finishes a password reset with the emailed code. */
