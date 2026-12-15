@@ -5,6 +5,7 @@
 // password needs a user pool, so a deployed run's sign-in is the suite's one auth.setup.ts.
 import { expect, type Page, test as base } from "@playwright/test";
 import { expectNoA11yViolations } from "../helpers/a11y";
+import { environmentOnlySkip } from "../helpers/environment-skip";
 import { test as journey } from "../helpers/journey";
 import { authHeader, localIssuerRunning, localTokens } from "../helpers/local-auth";
 import { EMPTY_STORAGE_STATE } from "../helpers/storage-state";
@@ -254,7 +255,7 @@ base.describe("a refused call is announced as an alert, not hung on a field", ()
 
 journey.describe("signed in through the local issuer", () => {
   journey.beforeEach(async ({ request }) => {
-    journey.skip(!(await localIssuerRunning(request)), "no local issuer: not a local run with ALBITOR_LOCAL_AUTH=1");
+    environmentOnlySkip(journey, !(await localIssuerRunning(request)), "no local issuer: not a local run with ALBITOR_LOCAL_AUTH=1");
   });
 
   journey("a local identity reaches the app, and the API knows who it is", async ({ page, request }) => {

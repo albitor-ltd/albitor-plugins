@@ -14,6 +14,12 @@ so a fixed name left behind piles up as identical rows.
 Specs here are written before the screens exist and then pinned: builders make them pass and cannot
 change them.
 
+A test that cannot run only because of where it runs (no local user pool, demo password or local
+issuer) skips with `environmentOnlySkip(test, condition, reason)` from `../helpers/environment-skip`,
+which adds the `environment-only-skip` annotation so the platform credits the journey from the
+deployed walk. Use it only for the environment, never for a feature that is missing or failing: any
+other skip is read as the spec's to mend.
+
 A supplier-backed journey takes its sample input from `supplierTestInputWithKind` rather than typing
 an invented value, and every step the input seeds goes through it. Plain `supplierTestInput` drops
 the kind, so a step built on it hard-asserts an answer a guessed input cannot give: use it only

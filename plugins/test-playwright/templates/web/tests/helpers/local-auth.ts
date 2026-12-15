@@ -1,6 +1,7 @@
 // Starting point (test-playwright).
 import type { APIRequestContext, BrowserContext } from "@playwright/test";
 import { test } from "@playwright/test";
+import { environmentOnlySkip } from "./environment-skip.ts";
 import { NO_SECOND_IDENTITY, resolveSecondIdentity } from "./second-identity.ts";
 import { authFor } from "./screen-rules.ts";
 
@@ -95,7 +96,7 @@ export async function secondIdentityHeaders(request: APIRequestContext): Promise
     (await localIssuerRunning(request)) ? authHeader(await localTokens(request, "bob")) : null,
   );
   if (!headers) {
-    test.skip(true, NO_SECOND_IDENTITY);
+    environmentOnlySkip(test, true, NO_SECOND_IDENTITY);
     throw new Error(NO_SECOND_IDENTITY); // unreachable: test.skip throws
   }
   return headers;
