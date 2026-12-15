@@ -113,7 +113,8 @@ below are also added to the reserved pool group `platform-seeded`, which the API
 instead of exempting their `.invalid` addresses. An administrator-created account (the invite, the seed)
 is created with `email_verified=true`.
 
-**Seeded on every `dev` deploy** (Albitor's ADR-0071), after the apply and before the bundle ships,
+**Seeded on every `preview` deploy** (`dev` in an app made before 0.15.0) (Albitor's ADR-0071),
+after the apply and before the bundle ships,
 under the deploy role: `demo@albitor-demo.invalid`, the owner's account for trying the app, and
 `verifier@albitor-verify.invalid`, which Albitor's checks sign in with. Each is created confirmed with
 a permanent password and no email. The passwords are Albitor's: it mints them and writes them to the
@@ -205,7 +206,7 @@ The contract, version 1:
 - **Request.** A `SecureString` named `<secrets prefix>ALBITOR_USER_REQUEST_<environment>_<id>`:
   `<environment>` is this stack's `var.environment` (2 to 9 lower-case letters and digits) and
   `<id>` 32 lower-case hex characters. Value, JSON:
-  `{"v":1,"kind":"invite"|"recover_owner","environment":"dev","requested_at":"<RFC 3339 UTC>",`
+  `{"v":1,"kind":"invite"|"recover_owner","environment":"preview","requested_at":"<RFC 3339 UTC>",`
   `"email":"<invite only>","group":"<optional, invite only>","temporary_password":"<see below>"}`.
   `invite` in an invite-only app carries `temporary_password` (the user is created with the pool's
   message suppressed); in an `open` app it carries none and the pool emails the person.

@@ -1,18 +1,18 @@
 mock_provider "aws" {}
 
 variables {
-  name_prefix   = "plantrain-dev"
+  name_prefix   = "plantrain-preview"
   api_enabled   = true
-  function_name = "plantrain-dev-api"
+  function_name = "plantrain-preview-api"
   api_id        = "abc123"
-  table_names   = { data = "plantrain-dev-data" }
+  table_names   = { data = "plantrain-preview-data" }
 }
 
 run "an_api_gets_error_throttle_and_gateway_alarms" {
   command = plan
 
   assert {
-    condition     = aws_cloudwatch_metric_alarm.lambda_errors[0].metric_name == "Errors" && aws_cloudwatch_metric_alarm.lambda_errors[0].dimensions["FunctionName"] == "plantrain-dev-api"
+    condition     = aws_cloudwatch_metric_alarm.lambda_errors[0].metric_name == "Errors" && aws_cloudwatch_metric_alarm.lambda_errors[0].dimensions["FunctionName"] == "plantrain-preview-api"
     error_message = "the function's errors are alarmed on, by name"
   }
   assert {
@@ -28,7 +28,7 @@ run "an_api_gets_error_throttle_and_gateway_alarms" {
 run "every_table_is_watched_for_throttling" {
   command = plan
   variables {
-    table_names = { data = "plantrain-dev-data", audit-log = "plantrain-dev-audit-log" }
+    table_names = { data = "plantrain-preview-data", audit-log = "plantrain-preview-audit-log" }
   }
 
   assert {
@@ -36,7 +36,7 @@ run "every_table_is_watched_for_throttling" {
     error_message = "read and write throttle alarms for each table"
   }
   assert {
-    condition     = aws_cloudwatch_metric_alarm.table_write_throttles["audit-log"].dimensions["TableName"] == "plantrain-dev-audit-log"
+    condition     = aws_cloudwatch_metric_alarm.table_write_throttles["audit-log"].dimensions["TableName"] == "plantrain-preview-audit-log"
     error_message = "by the AWS table name"
   }
 }

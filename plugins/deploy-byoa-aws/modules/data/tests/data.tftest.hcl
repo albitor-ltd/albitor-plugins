@@ -3,7 +3,7 @@
 mock_provider "aws" {}
 
 variables {
-  name_prefix = "plantrain-dev"
+  name_prefix = "plantrain-preview"
   tables = [{
     name          = "data"
     partition_key = { name = "pk", type = "string" }
@@ -15,7 +15,7 @@ run "one_table_keeps_its_keys_and_is_protected" {
   command = plan
 
   assert {
-    condition     = aws_dynamodb_table.this["data"].name == "plantrain-dev-data"
+    condition     = aws_dynamodb_table.this["data"].name == "plantrain-preview-data"
     error_message = "the AWS name is derived from the prefix and the logical name, never taken from the manifest"
   }
   assert {
@@ -39,7 +39,7 @@ run "one_table_keeps_its_keys_and_is_protected" {
     error_message = "server-side encryption is on"
   }
   assert {
-    condition     = output.table_env["ALBITOR_TABLE_DATA"] == "plantrain-dev-data"
+    condition     = output.table_env["ALBITOR_TABLE_DATA"] == "plantrain-preview-data"
     error_message = "the function is handed the table name under the variable the store reads"
   }
 }
@@ -83,7 +83,7 @@ run "key_types_and_indexes_map_to_DynamoDB_s" {
     error_message = "keys_only is KEYS_ONLY"
   }
   assert {
-    condition     = output.table_env["ALBITOR_TABLE_ORDER_ITEMS"] == "plantrain-dev-order-items"
+    condition     = output.table_env["ALBITOR_TABLE_ORDER_ITEMS"] == "plantrain-preview-order-items"
     error_message = "a hyphen in the logical name becomes an underscore in the variable"
   }
 }

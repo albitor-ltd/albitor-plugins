@@ -49,7 +49,7 @@ role the four invoke calls (`InvokeModel`, `InvokeModelWithResponseStream`, `Con
 the role's default AWS credentials. Leave it false otherwise; do not write an IAM policy of your
 own, the module owns the only sanctioned Bedrock grant.
 
-Who can sign in is handled for you: every `dev` deploy seeds the demo and verifier accounts
+Who can sign in is handled for you: every `preview` deploy (`dev` before 0.15.0) seeds the demo and verifier accounts
 (`scripts/seed-platform-accounts.sh`, under the deploy role, passwords from the app's secret store),
 and the owner adds everyone else: from the app's People screen in an invite-only app, or from the platform, which asks the stack's
 own `user-requests` function to do it (nothing to run in the repository).
@@ -97,7 +97,7 @@ account. `external_delegated` creates the child zone and certificate on the firs
 ## The deploy
 
 A push to main builds and tests, applies the Terraform under the deploy role named in
-`infrastructure/aws/env/dev.deploy.env`, syncs `web/build` to the site bucket and waits for the
+`infrastructure/aws/env/<environment>.deploy.env` (`preview`; `dev` in an app made before 0.15.0), syncs `web/build` to the site bucket and waits for the
 CloudFront invalidation. The `env/` files are written by the platform when the repository is bound
 to an account; never write them. A deploy that fails at "resolve the deploy identity" means the
 repository is not bound yet.

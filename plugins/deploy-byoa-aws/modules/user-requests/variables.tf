@@ -1,5 +1,5 @@
 variable "name_prefix" {
-  description = "Prefix for every AWS name the module derives, such as plantrain-dev."
+  description = "Prefix for every AWS name the module derives, such as plantrain-preview."
   type        = string
 
   validation {
@@ -19,7 +19,7 @@ variable "region" {
 }
 
 variable "environment" {
-  description = "The deployment environment (dev, live, ...). The platform names it in each request's parameter, so only this stack's requests start the function."
+  description = "The deployment environment (preview, live, ...). The platform names it in each request's parameter, so only this stack's requests start the function."
   type        = string
 
   validation {

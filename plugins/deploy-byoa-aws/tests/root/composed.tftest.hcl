@@ -28,11 +28,11 @@ run "the_composed_manifest_plans" {
     error_message = "the default shell has a site and an API"
   }
   assert {
-    condition     = module.data.table_names["data"] == "plantrain-dev-data"
+    condition     = module.data.table_names["data"] == "plantrain-preview-data"
     error_message = "the table data-dynamodb declares is created, named from the project"
   }
   assert {
-    condition     = module.data.table_env["ALBITOR_TABLE_DATA"] == "plantrain-dev-data"
+    condition     = module.data.table_env["ALBITOR_TABLE_DATA"] == "plantrain-preview-data"
     error_message = "the store's variable is handed to the function"
   }
 }

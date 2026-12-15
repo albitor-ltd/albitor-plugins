@@ -5,7 +5,7 @@
 # The account is reached by OIDC: the job assumes the deploy role named in
 # infrastructure/aws/env/<environment>.deploy.env, and no long-lived key is stored in the
 # repository. The role's trust policy is pinned by the platform to this repository and to the
-# environment the job runs in (`dev` unless a promotion names another), so the token this workflow
+# environment the job runs in (`preview` unless a promotion names another), so the token this workflow
 # mints can assume that one role and no other.
 # `id-token: write` is held by the deploy job alone; the build job reads the repository and nothing
 # else.
@@ -29,7 +29,7 @@ on:
       environment:
         description: Environment to apply into (its env/<name>.* files must exist)
         required: false
-        default: dev
+        default: preview
       ref:
         description: Exact commit to deploy. Empty deploys the default branch head.
         required: false
@@ -41,12 +41,12 @@ permissions:
 concurrency:
   # One deploy at a time, and a deploy already applying is never cancelled: a killed apply leaves
   # a state lock behind. A newer push waits its turn.
-  # One deploy at a time per environment: a promotion applies a different state from a dev deploy.
-  group: deploy-${{ inputs.environment || 'dev' }}
+  # One deploy at a time per environment: a promotion applies a different state from a preview deploy.
+  group: deploy-${{ inputs.environment || 'preview' }}
   cancel-in-progress: false
 
 env:
-  ENVIRONMENT: ${{ inputs.environment || 'dev' }}
+  ENVIRONMENT: ${{ inputs.environment || 'preview' }}
 
 jobs:
   build:
@@ -110,7 +110,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     # The deploy role's OIDC trust is scoped to the GitHub Environment of this name.
-    environment: ${{ inputs.environment || 'dev' }}
+    environment: ${{ inputs.environment || 'preview' }}
     outputs:
       app_url: ${{ steps.app_url.outputs.app_url }}
       commit_sha: ${{ steps.app_url.outputs.commit_sha }}
@@ -319,14 +319,14 @@ jobs:
 
       # The app's two platform accounts: the owner's demo account (so there is a way in on handover
       # day) and the platform's verifier (so its checks can sign in). Seeded into the pool the apply
-      # just made, on the build target only (`dev`): a promotion to another
-      # environment seeds nothing, because a known account with a password the platform holds would
+      # just made, on the build target only (`preview`, or `dev` in an older app): a promotion to
+      # another environment seeds nothing, because a known account with a password the platform holds would
       # be a standing credential on a place real users depend on. Each password is read from the
       # app's own secret store under this deploy identity; scripts/seed-platform-accounts.sh says
       # why this runs here and never in the function. An app with no user pool seeds nothing.
       - name: seed the platform accounts
         id: seed
-        if: ${{ env.ENVIRONMENT == 'dev' }}
+        if: ${{ env.ENVIRONMENT == 'preview' || env.ENVIRONMENT == 'dev' }}
         env:
           SECRETS_SEGMENT: ${{ steps.identity.outputs.secrets_segment }}
         run: |
@@ -360,7 +360,7 @@ jobs:
             echo "::error::auth_client_id is not an app client id" >&2
             exit 1
           fi
-          # The seed runs on dev alone, so a promotion has no status of its own; an app with no
+          # The seed runs on the build target alone, so a promotion has no status of its own; an app with no
           # pool says so either way.
           if [ -z "$SEED_STATUS" ] && [ -z "$pool" ]; then
             SEED_STATUS=no_pool

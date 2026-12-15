@@ -365,8 +365,8 @@ func TestDeployWorkflowSeedsOnlyAfterTheApplyAndOnlyOnDev(t *testing.T) {
 		t.Fatalf("want apply, ship, seed, receipt in that order (apply %d, ship %d, seed %d, receipt %d)", apply, ship, seed, receipt)
 	}
 	step := s[seed:receipt]
-	if !strings.Contains(step, "if: ${{ env.ENVIRONMENT == 'dev' }}") {
-		t.Error("the seed is not limited to the dev environment")
+	if !strings.Contains(step, "if: ${{ env.ENVIRONMENT == 'preview' || env.ENVIRONMENT == 'dev' }}") {
+		t.Error("the seed is not limited to the build-target environments")
 	}
 	if !strings.Contains(step, "scripts/seed-platform-accounts.sh") {
 		t.Error("the seed step does not run the managed script")

@@ -72,7 +72,7 @@ client may send `Authorization: Bearer <token>` instead.
   the plan declares roles: never invent roles or an admin group. A route that only some people may
   use gates on `id.InGroup(<the declared admin_group>)` after `identity.FromContext`, and that group
   must be listed in `services.auth.groups`. The platform seeds the demo and verifier accounts into
-  `admin_group` on every dev deploy; never ask a person to add accounts to groups or change roles,
+  `admin_group` on every preview deploy; never ask a person to add accounts to groups or change roles,
   that is the platform's job.
 - **Roles in specs (`auth@2`).** `web/tests/auth/provider.ts` exports `auth` with `roles()`
   (the declared `services.auth.groups`), `seed(role, { request })` and `signInAs(role, { context,

@@ -9,12 +9,12 @@ mock_provider "aws" {
 mock_provider "archive" {}
 
 variables {
-  name_prefix = "plantrain-dev"
+  name_prefix = "plantrain-preview"
   region      = "eu-west-2"
   build_root  = "../.."
   binary      = "api/dist/api"
-  environment = { ALBITOR_TABLE_DATA = "plantrain-dev-data" }
-  table_arns  = ["arn:aws:dynamodb:eu-west-2:111122223333:table/plantrain-dev-data"]
+  environment = { ALBITOR_TABLE_DATA = "plantrain-preview-data" }
+  table_arns  = ["arn:aws:dynamodb:eu-west-2:111122223333:table/plantrain-preview-data"]
 }
 
 run "the_function_runs_the_built_binary_behind_the_web_adapter" {
@@ -41,7 +41,7 @@ run "the_function_runs_the_built_binary_behind_the_web_adapter" {
     error_message = "the adapter is started, pointed at the server's port and its health route"
   }
   assert {
-    condition     = aws_lambda_function.api.environment[0].variables["ALBITOR_TABLE_DATA"] == "plantrain-dev-data"
+    condition     = aws_lambda_function.api.environment[0].variables["ALBITOR_TABLE_DATA"] == "plantrain-preview-data"
     error_message = "the table environment reaches the function"
   }
   assert {
@@ -67,8 +67,8 @@ run "the_function_has_only_the_table_permissions_it_needs" {
   }
   assert {
     condition = sort(flatten(data.aws_iam_policy_document.tables[0].statement[*].resources)) == sort([
-      "arn:aws:dynamodb:eu-west-2:111122223333:table/plantrain-dev-data",
-      "arn:aws:dynamodb:eu-west-2:111122223333:table/plantrain-dev-data/index/*",
+      "arn:aws:dynamodb:eu-west-2:111122223333:table/plantrain-preview-data",
+      "arn:aws:dynamodb:eu-west-2:111122223333:table/plantrain-preview-data/index/*",
     ])
     error_message = "the statement names the tables and their indexes, not *"
   }
