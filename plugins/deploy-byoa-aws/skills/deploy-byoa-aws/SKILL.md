@@ -13,8 +13,8 @@ infrastructure.
 
 ## Starting points
 
-The workflows `ci.yml`, `deploy.yml`, `destroy.yml`, `invite.yml` and `recover-owner.yml` under `.github/workflows/`,
-`infrastructure/aws/*.tf`, `infrastructure/aws/.terraform.lock.hcl` and the three scripts under
+The workflows `ci.yml`, `deploy.yml` and `destroy.yml` under `.github/workflows/`,
+`infrastructure/aws/*.tf`, `infrastructure/aws/.terraform.lock.hcl` and the two scripts under
 `scripts/` are seeded once and are yours from then on. Change them when the app needs it, and do not
 weaken the checks the pipeline runs (the tests and the receipts).
 
@@ -51,8 +51,8 @@ own, the module owns the only sanctioned Bedrock grant.
 
 Who can sign in is handled for you: every `dev` deploy seeds the demo and verifier accounts
 (`scripts/seed-platform-accounts.sh`, under the deploy role, passwords from the app's secret store),
-and the owner adds everyone else: from the app's People screen in an invite-only app, or by running
-the `invite` workflow (`.github/workflows/invite.yml`) in an `open` one (it refuses in invite-only).
+and the owner adds everyone else: from the app's People screen in an invite-only app, or from the platform, which asks the stack's
+own `user-requests` function to do it (nothing to run in the repository).
 In an invite-only app the same seed also creates the owner (a temporary password, no email, in the
 admin group and the `user-admins` group that gates the People screen), and the
 `api` module itself grants the function the eight user-administration calls the People screen needs

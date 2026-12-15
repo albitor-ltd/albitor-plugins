@@ -15,11 +15,9 @@ contributes, and the platform composer renders it into a new app.
 | `.github/workflows/ci.yml` | starting point (manifest mode `managed` until the platform admits example) | Build, test and Terraform checks; read-only |
 | `.github/workflows/deploy.yml` | starting point (manifest mode `managed` until the platform admits example) | Build, test, apply, seed the platform accounts and ship under an OIDC-assumed role |
 | `.github/workflows/destroy.yml` | starting point (manifest mode `managed` until the platform admits example) | Destroys one environment ("Delete app"): unblocks, `terraform destroy`, then a `destroy receipt`; manual dispatch only |
-| `.github/workflows/invite.yml` | starting point (manifest mode `managed` until the platform admits example) | Invites one person to the user pool; run by hand from the Actions tab |
-| `.github/workflows/recover-owner.yml` | starting point (manifest mode `managed` until the platform admits example) | Gets a locked-out owner back in: sets the temporary password Albitor minted and re-enables the account; manual dispatch only |
 | `scripts/tf-unlock-stale.sh` | starting point | Clears a stale same-account state lock before init |
 | `scripts/seed-platform-accounts.sh` | starting point | Seeds the demo, verifier and verifier-b accounts, and the owner when invite-only, into the pool, from the deploy job |
-| `scripts/invite-user.sh` | starting point | Sends one invitation; the invite workflow runs it |
+| `modules/user-requests` (a module, not copied) | module | A small function in the stack that applies the platform's invitations and owner recovery to the user pool (see "People requests") |
 | `docs/inviting-people.md` | example, held for handover | Tells the owner how to add people and recover the owner; written into the repository at handover |
 
 It contributes the `github-actions` and `terraform` entries of the held `dependabot.yml`. The
@@ -162,11 +160,12 @@ role: `cognito-idp:AdminCreateUser`, `AdminSetUserPassword`, `AdminDisableUser`,
 and nothing else (never `cognito-idp:*`). In `open` mode there is no policy and no group. The module
 owns this grant; the tree must not add its own.
 
-**Recovering the owner.** The platform mints a fresh `ALBITOR_OWNER_TEMP_PASSWORD` and shows it
-once; the owner runs `recover-owner.yml`, which, under the deploy role, sets it as a temporary
-password and re-enables the account (the point of recovery: a locked-out sole admin). It refuses a
-password written more than an hour ago, so a stale value is never re-applied. The platform never
-assumes the role.
+**Recovering the owner.** The owner asks the platform for recovery. It mints a fresh temporary
+password, shows it once and writes a `recover_owner` request (see "People requests"); the stack's
+`user-requests` function sets it as a temporary password on the owner's account and re-enables it
+(the point of recovery: a locked-out sole admin). The owner runs nothing. The account is the one
+named by `ALBITOR_OWNER_EMAIL` in the secret store, never an address in the request. An `open` app
+refuses it: its owner uses Forgot your password.
 
 **Roles.** `services.auth.admin_group` names the group the seed adds both accounts to (default the
 first of `groups`; it must be one of them; an app with no groups has no roles and no admin). The
@@ -185,15 +184,48 @@ deploy and never changes `seed_status`. `seeded_roles` lists the admin group (bo
 seeded into it) and every role whose own account was seeded. The `auth@2` plugins' `signInAs(role)`
 signs in as these accounts.
 
-**Adding people.** In an invite-only app the owner uses the app's People screen, which shows a
-temporary password once and sends no email; the `invite` workflow refuses to run there. In an `open`
-app the `invite` workflow remains: run it from the repository's Actions tab with the person's email. The pool emails them a temporary password; at first sign-in the app asks them to choose their
-own (the `auth-cognito` plugin answers the `NEW_PASSWORD_REQUIRED` challenge), so no one else ever
-knows it. Running it again for someone who has not signed in yet resends the invitation; for someone
-who has, it changes nothing. The temporary password is valid for 7 days. The email names the app and,
-when the stack knows the address before the apply (a custom domain that is attached), where to sign
-in. Running the workflow takes write access to the repository. The handover delivers
-`docs/inviting-people.md`, which says all of this to the owner.
+**Adding people.** The owner adds people from the platform (an `invite` request, see "People
+requests"), or from the app's own People screen in an invite-only app, which shows a temporary
+password once and sends no email. In an invite-only app the request carries a temporary password the
+platform shows the inviter once and the pool sends no email; in an `open` app the pool emails the
+person its own invitation. At first sign-in the app asks them to choose their own password (the
+`auth-cognito` plugin answers the `NEW_PASSWORD_REQUIRED` challenge), so no one else ever knows it.
+Inviting someone who already has an account changes nothing. The temporary password is valid for 7
+days. The handover delivers `docs/inviting-people.md`, which says all of this to the owner.
+
+**People requests.** The platform holds no deploy identity and no user-pool call in this account. It
+writes one request through the secret-provision role the account owner granted (`ssm:PutParameter`
+under `/albitor/apps/<segment>/secrets/`), and the `user-requests` module applies it. Applying
+needs an app with a user pool and a secrets segment; an existing app picks the function up on its
+next deploy (the deploy role needs to manage EventBridge rules, Lambda functions and IAM roles, as
+it already does for the rest of the stack).
+
+The contract, version 1:
+
+- **Request.** A `SecureString` named `<secrets prefix>ALBITOR_USER_REQUEST_<environment>_<id>`:
+  `<environment>` is this stack's `var.environment` (2 to 9 lower-case letters and digits) and
+  `<id>` 32 lower-case hex characters. Value, JSON:
+  `{"v":1,"kind":"invite"|"recover_owner","environment":"dev","requested_at":"<RFC 3339 UTC>",`
+  `"email":"<invite only>","group":"<optional, invite only>","temporary_password":"<see below>"}`.
+  `invite` in an invite-only app carries `temporary_password` (the user is created with the pool's
+  message suppressed); in an `open` app it carries none and the pool emails the person.
+  `recover_owner` carries `temporary_password` and nothing else. `group` must be one the app
+  declares (or the people-admin group); the reserved seeded group is refused.
+- **Trigger.** An EventBridge rule on Parameter Store `Create`/`Update` of that environment's name
+  prefix starts the function (the function's own delete does not). Delivery is at least once: a
+  redelivered event finds the request gone and does nothing.
+- **TTL.** 15 minutes (`request_ttl_seconds`): a request is refused when `requested_at` or the
+  parameter's own modification time is older, so a write the platform retried late is never applied.
+- **Outcome.** Whatever happens, the function deletes the request (it may hold a password) and
+  writes a `String` result `<secrets prefix>ALBITOR_USER_RESULT_<environment>_<id>`:
+  `{"status":"ok"|"refused"|"failed","outcome"|"reason":...,"at":...}`, with no address and no
+  password. `outcome` is `invited`, `exists` (the person already had an account, nothing changed) or
+  `recovered`. The platform's grant is write-only, so it does not read results: it reports
+  "requested", and the person appears on the app's People screen. Extending the grant with
+  `ssm:GetParameter` on `ALBITOR_USER_RESULT_*` would let it report the outcome; it does not today.
+- **Permissions.** The function may read and delete this environment's request parameters, read the
+  owner's address parameter, write result parameters, and call `AdminCreateUser`,
+  `AdminAddUserToGroup`, `AdminSetUserPassword` and `AdminEnableUser` on the one pool. Nothing else.
 
 **Destroying an environment.** `destroy.yml` is the "Delete app" path and runs on `workflow_dispatch`
 from the default branch only (no push, pull request or schedule trigger), with the inputs

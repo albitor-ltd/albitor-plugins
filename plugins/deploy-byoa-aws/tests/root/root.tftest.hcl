@@ -586,3 +586,45 @@ run "no_secrets_segment_means_no_prefix" {
     error_message = "without a segment the function is granted no secrets"
   }
 }
+
+run "people_requests_need_a_pool_and_the_secrets_segment" {
+  command = plan
+  variables {
+    manifest_path   = "fixtures/auth-minimal.yaml"
+    secrets_segment = "plantrain-app"
+  }
+
+  assert {
+    condition     = length(module.user_requests) == 1
+    error_message = "an app with a pool and a segment applies the platform's people requests"
+  }
+  assert {
+    condition     = module.user_requests[0].request_parameter_prefix == "/albitor/apps/plantrain-app/secrets/ALBITOR_USER_REQUEST_dev_"
+    error_message = "requests are read from the platform's segment, for this environment"
+  }
+}
+
+run "no_segment_means_no_people_requests" {
+  command = plan
+  variables {
+    manifest_path = "fixtures/auth-minimal.yaml"
+  }
+
+  assert {
+    condition     = length(module.user_requests) == 0
+    error_message = "without a segment the platform has nowhere to write a request"
+  }
+}
+
+run "no_pool_means_no_people_requests" {
+  command = plan
+  variables {
+    manifest_path   = "fixtures/api-only.yaml"
+    secrets_segment = "plantrain-app"
+  }
+
+  assert {
+    condition     = length(module.user_requests) == 0
+    error_message = "an app with no sign-in has nobody to invite"
+  }
+}

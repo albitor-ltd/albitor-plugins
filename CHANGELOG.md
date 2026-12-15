@@ -12,6 +12,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   require a spec that creates a record through the screens to name it with
   `fixtureScope.uniqueName(...)` and remove it in its last step, so repeated walks stop leaving
   identical rows in the deployed data (and in the guide's screenshots).
+- `deploy-byoa-aws` `0.14.0` (Refs albitor-ltd/albitor#5839; tag follows the merge). People are added
+  and a locked-out owner recovered without anyone running a workflow: the platform writes a request
+  through the customer-granted secret-provision role and a new `user-requests` module (a Lambda and
+  a Parameter Store change rule in the app's own stack, pool-scoped, requests refused after 15
+  minutes) applies it. The contract is in the plugin README ("People requests"). `invite.yml`,
+  `recover-owner.yml` and `scripts/invite-user.sh` are removed; an existing app picks the function
+  up on its next deploy. The pin PR follows the tag.
 
 - `auth-cognito` `0.13.5`, `deploy-byoa-aws` `0.13.2` (Refs albitor-ltd/albitor#5838; tags follow
   the merge). A pool with `recovery_mechanism = admin_only` (every invite-only app) refuses
