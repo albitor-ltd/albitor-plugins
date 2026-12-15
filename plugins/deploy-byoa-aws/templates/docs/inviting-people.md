@@ -45,7 +45,7 @@ cannot sign in (a forgotten password, or the account was disabled):
 
 ## Accounts you did not create
 
-The `dev` deploy also seeds accounts on `*.invalid` addresses, which receive no mail: a demo account
+The `preview` deploy (`dev` in an app made before 0.15.0) also seeds accounts on `*.invalid` addresses, which receive no mail: a demo account
 for trying the app on handover day, and verifier accounts the platform's checks sign in with. Their
 passwords are held in the app's secret store, not in this repository. Do not add anyone at an
 `*.invalid` address.

@@ -8,6 +8,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ### Changed
 
+- `auth` `0.8.0`, `auth-cognito` `0.13.7`, `auth-hosted` `0.7.7` (Refs albitor-ltd/albitor#5839;
+  tags follow the merge). The journey-fixture seed script now seeds in `preview` (or `dev`, for an
+  app made before the rename), and the skills say "every preview deploy".
+- `deploy-byoa-aws` `0.15.0` (Refs albitor-ltd/albitor#5839; tag follows the merge). A new app's
+  environment is named `preview`, not `dev`: the deploy workflow's default, its GitHub environment
+  (OIDC subject `environment:preview`), concurrency group, the `variables.tf` default and the docs.
+  The seeded demo and verifier accounts run on `preview` (or `dev`, so an existing app that gains
+  the new workflow keeps working); `live` is unchanged. Existing apps keep `dev`: files already in
+  a repository are never re-rendered.
 - `test-playwright` `0.15.2` (Refs albitor-ltd/albitor#5835; tag follows the merge). The docs now
   require a spec that creates a record through the screens to name it with
   `fixtureScope.uniqueName(...)` and remove it in its last step, so repeated walks stop leaving

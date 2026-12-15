@@ -15,9 +15,9 @@ override_resource {
   target          = aws_s3_bucket.spa
   override_during = plan
   values = {
-    id                          = "plantrain-dev-spa"
-    arn                         = "arn:aws:s3:::plantrain-dev-spa"
-    bucket_regional_domain_name = "plantrain-dev-spa.s3.eu-west-2.amazonaws.com"
+    id                          = "plantrain-preview-spa"
+    arn                         = "arn:aws:s3:::plantrain-preview-spa"
+    bucket_regional_domain_name = "plantrain-preview-spa.s3.eu-west-2.amazonaws.com"
   }
 }
 
@@ -33,7 +33,7 @@ override_resource {
   target          = aws_cloudfront_function.spa_router
   override_during = plan
   values = {
-    arn = "arn:aws:cloudfront::123456789012:function/plantrain-dev-spa-router"
+    arn = "arn:aws:cloudfront::123456789012:function/plantrain-preview-spa-router"
   }
 }
 
@@ -72,7 +72,7 @@ override_resource {
 }
 
 variables {
-  name_prefix     = "plantrain-dev"
+  name_prefix     = "plantrain-preview"
   api_enabled     = true
   api_origin_host = "abc123.execute-api.eu-west-2.amazonaws.com"
   dns_mode        = "none"

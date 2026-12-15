@@ -2,7 +2,7 @@
 mock_provider "aws" {}
 
 variables {
-  name_prefix   = "plantrain-dev"
+  name_prefix   = "plantrain-preview"
   provider_name = "cognito"
   app_name      = "plantrain"
 }
@@ -11,7 +11,7 @@ run "invite_only_is_the_default_and_the_client_is_public_and_hardened" {
   command = plan
 
   assert {
-    condition     = aws_cognito_user_pool.this.name == "plantrain-dev-users"
+    condition     = aws_cognito_user_pool.this.name == "plantrain-preview-users"
     error_message = "the AWS name is derived from the prefix"
   }
   assert {

@@ -21,7 +21,8 @@
 # That placement is policed by a deterministic governance gate; it is not a
 # preference.
 #
-# DEV ONLY, FAIL-CLOSED. It seeds when the environment is exactly "dev". Anything
+# PREVIEW ONLY, FAIL-CLOSED. It seeds when the environment is exactly "preview" (or "dev", the
+# name apps made before the rename keep). Anything
 # else, including an unset environment, seeds nothing. Live carries no fixtures at
 # all: nobody wants their production app opened for the first time on invented
 # records, and a gallery of a seeded production app would be a picture of
@@ -47,12 +48,12 @@
 # script put in the app — nothing else creates records under those titles — so
 # removing them is deleting exactly those titles and nothing else. There is no
 # --remove mode here because the starter's API has no delete path to call; add
-# one alongside the delete endpoint if this app grows one. Dev is rebuilt from
+# one alongside the delete endpoint if this app grows one. The preview environment is rebuilt from
 # the commit and live never runs this script, so neither needs one to be clean.
 #
 # Usage: scripts/seed-journey-fixtures.sh <app-base-url> [environment]
 #   app-base-url  the deployed app's origin; empty means there is nothing to seed.
-#   environment   defaults to $ENVIRONMENT. Only "dev" seeds.
+#   environment   defaults to $ENVIRONMENT. Only "preview" or "dev" seeds.
 
 set -uo pipefail
 
@@ -83,8 +84,8 @@ fi
 # The environment guard, and the reason live carries no fixtures. An unset or
 # unrecognised environment seeds nothing: the failure to avoid is inventing
 # records in somebody's production app, and not seeding costs a screenshot.
-if [ "$environment" != "dev" ]; then
-    echo "environment is '${environment:-unset}', not dev — no journey fixtures seeded"
+if [ "$environment" != "preview" ] && [ "$environment" != "dev" ]; then
+    echo "environment is '${environment:-unset}', not preview or dev — no journey fixtures seeded"
     exit 0
 fi
 

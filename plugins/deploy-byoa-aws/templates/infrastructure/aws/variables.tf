@@ -9,9 +9,9 @@ variable "project_name" {
 }
 
 variable "environment" {
-  description = "Deployment environment (dev, prod, ...). Part of resource names."
+  description = "Deployment environment (preview, live, ...). Part of resource names."
   type        = string
-  default     = "dev"
+  default     = "preview"
 
   validation {
     condition     = can(regex("^[a-z][a-z0-9]{1,8}$", var.environment))

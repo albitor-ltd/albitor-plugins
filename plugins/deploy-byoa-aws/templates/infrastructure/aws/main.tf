@@ -152,7 +152,7 @@ resource "terraform_data" "manifest" {
 }
 
 module "data" {
-  source = "git::https://github.com/albitor-ltd/albitor-plugins.git//plugins/deploy-byoa-aws/modules/data?ref=deploy-byoa-aws/v0.14.0"
+  source = "git::https://github.com/albitor-ltd/albitor-plugins.git//plugins/deploy-byoa-aws/modules/data?ref=deploy-byoa-aws/v0.15.0"
 
   name_prefix         = local.name_prefix
   tables              = local.tables
@@ -160,7 +160,7 @@ module "data" {
 }
 
 module "auth" {
-  source = "git::https://github.com/albitor-ltd/albitor-plugins.git//plugins/deploy-byoa-aws/modules/auth?ref=deploy-byoa-aws/v0.14.0"
+  source = "git::https://github.com/albitor-ltd/albitor-plugins.git//plugins/deploy-byoa-aws/modules/auth?ref=deploy-byoa-aws/v0.15.0"
   count  = local.auth == null ? 0 : 1
 
   name_prefix         = local.name_prefix
@@ -177,7 +177,7 @@ module "auth" {
 }
 
 module "api" {
-  source = "git::https://github.com/albitor-ltd/albitor-plugins.git//plugins/deploy-byoa-aws/modules/api?ref=deploy-byoa-aws/v0.14.0"
+  source = "git::https://github.com/albitor-ltd/albitor-plugins.git//plugins/deploy-byoa-aws/modules/api?ref=deploy-byoa-aws/v0.15.0"
   count  = local.http == null ? 0 : 1
 
   name_prefix = local.name_prefix
@@ -205,7 +205,7 @@ module "api" {
 # (through the role the account owner granted) and this function applies it to the pool. It needs a
 # pool and the secrets segment; without either there is nothing to write to or from.
 module "user_requests" {
-  source = "git::https://github.com/albitor-ltd/albitor-plugins.git//plugins/deploy-byoa-aws/modules/user-requests?ref=deploy-byoa-aws/v0.14.0"
+  source = "git::https://github.com/albitor-ltd/albitor-plugins.git//plugins/deploy-byoa-aws/modules/user-requests?ref=deploy-byoa-aws/v0.15.0"
   count  = local.auth != null && local.secrets_parameter_prefix != "" ? 1 : 0
 
   name_prefix              = local.name_prefix
@@ -219,7 +219,7 @@ module "user_requests" {
 }
 
 module "site" {
-  source = "git::https://github.com/albitor-ltd/albitor-plugins.git//plugins/deploy-byoa-aws/modules/site?ref=deploy-byoa-aws/v0.14.0"
+  source = "git::https://github.com/albitor-ltd/albitor-plugins.git//plugins/deploy-byoa-aws/modules/site?ref=deploy-byoa-aws/v0.15.0"
   count  = local.site == null ? 0 : 1
 
   providers = {
@@ -245,7 +245,7 @@ module "site" {
 }
 
 module "alarms" {
-  source = "git::https://github.com/albitor-ltd/albitor-plugins.git//plugins/deploy-byoa-aws/modules/alarms?ref=deploy-byoa-aws/v0.14.0"
+  source = "git::https://github.com/albitor-ltd/albitor-plugins.git//plugins/deploy-byoa-aws/modules/alarms?ref=deploy-byoa-aws/v0.15.0"
 
   name_prefix   = local.name_prefix
   api_enabled   = local.http != null

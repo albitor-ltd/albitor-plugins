@@ -17,7 +17,7 @@ mock_provider "archive" {}
 
 variables {
   project_name  = "plantrain"
-  environment   = "dev"
+  environment   = "preview"
   dns_mode      = "none"
   manifest_path = "fixtures/full.yaml"
   web_build_dir = "fixtures/web/build"
@@ -27,7 +27,7 @@ run "a_full_manifest_renders_the_whole_stack" {
   command = plan
 
   assert {
-    condition     = length(module.data.table_names) == 2 && module.data.table_names["data"] == "plantrain-dev-data" && module.data.table_names["orders"] == "plantrain-dev-orders"
+    condition     = length(module.data.table_names) == 2 && module.data.table_names["data"] == "plantrain-preview-data" && module.data.table_names["orders"] == "plantrain-preview-orders"
     error_message = "one table per services.tables entry, named from the project and environment"
   }
   assert {
@@ -35,7 +35,7 @@ run "a_full_manifest_renders_the_whole_stack" {
     error_message = "site, http and the alarms are all rendered"
   }
   assert {
-    condition     = module.api[0].function_name == "plantrain-dev-api"
+    condition     = module.api[0].function_name == "plantrain-preview-api"
     error_message = "the function is named from the prefix"
   }
 }
@@ -48,7 +48,7 @@ run "the_tables_reach_the_function_and_its_role" {
     error_message = "the role is granted both tables"
   }
   assert {
-    condition     = module.data.table_env["ALBITOR_TABLE_DATA"] == "plantrain-dev-data"
+    condition     = module.data.table_env["ALBITOR_TABLE_DATA"] == "plantrain-preview-data"
     error_message = "the function is handed ALBITOR_TABLE_DATA"
   }
 }
@@ -351,7 +351,7 @@ run "non_secret_config_reaches_the_function_and_secret_entries_do_not" {
     error_message = "a secret entry adds no environment variable: the function reads it from the secret store"
   }
   assert {
-    condition     = module.api[0].environment_variables["ALBITOR_TABLE_DATA"] == "plantrain-dev-data"
+    condition     = module.api[0].environment_variables["ALBITOR_TABLE_DATA"] == "plantrain-preview-data"
     error_message = "the table environment is still handed over beside the config"
   }
 }
@@ -599,7 +599,7 @@ run "people_requests_need_a_pool_and_the_secrets_segment" {
     error_message = "an app with a pool and a segment applies the platform's people requests"
   }
   assert {
-    condition     = module.user_requests[0].request_parameter_prefix == "/albitor/apps/plantrain-app/secrets/ALBITOR_USER_REQUEST_dev_"
+    condition     = module.user_requests[0].request_parameter_prefix == "/albitor/apps/plantrain-app/secrets/ALBITOR_USER_REQUEST_preview_"
     error_message = "requests are read from the platform's segment, for this environment"
   }
 }

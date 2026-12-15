@@ -115,7 +115,7 @@ readable by page script. A script or test client may send `Authorization: Bearer
   the plan declares roles: never invent roles or an admin group. A route that only some people may
   use gates on `id.InGroup(<the declared admin_group>)` after `identity.FromContext`, and that group
   must be listed in `services.auth.groups`. The platform seeds the demo and verifier accounts into
-  `admin_group` on every dev deploy; never ask a person to add accounts to groups or change roles,
+  `admin_group` on every preview deploy; never ask a person to add accounts to groups or change roles,
   that is the platform's job.
 - **Account deletion is the person's own, in every app.** Keep `POST /api/auth/delete` and the
   `/delete-account` screen (linked from change-password): it deletes the account in the pool with

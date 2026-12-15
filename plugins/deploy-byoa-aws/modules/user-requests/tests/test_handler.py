@@ -12,7 +12,7 @@ import handler  # noqa: E402
 PREFIX = "/albitor/apps/shop/secrets/"
 NOW = 1_800_000_000.0
 ID = "0123456789abcdef0123456789abcdef"
-NAME = PREFIX + "ALBITOR_USER_REQUEST_dev_" + ID
+NAME = PREFIX + "ALBITOR_USER_REQUEST_preview_" + ID
 
 
 class NotFound(Exception):
@@ -82,7 +82,7 @@ def event(name=NAME, op="Create"):
 
 
 def req(**kw):
-    base = {"v": 1, "environment": "dev", "requested_at": "2027-01-15T07:59:50Z"}
+    base = {"v": 1, "environment": "preview", "requested_at": "2027-01-15T07:59:50Z"}
     base.update(kw)
     return json.dumps(base)
 
@@ -91,7 +91,7 @@ class HandlerTest(unittest.TestCase):
     def setUp(self):
         os.environ.update(
             USER_POOL_ID="eu-west-2_abc",
-            APP_ENVIRONMENT="dev",
+            APP_ENVIRONMENT="preview",
             SECRETS_PARAMETER_PREFIX=PREFIX,
             REQUEST_TTL_SECONDS="900",
             INVITE_ONLY="true",
@@ -115,7 +115,7 @@ class HandlerTest(unittest.TestCase):
         self.assertEqual(create["TemporaryPassword"], "Tmp-pass-12345")
         self.assertEqual(idp.calls[1][0], "group")
         self.assertNotIn(NAME, ssm.params, "the request holds a password and must be removed")
-        result = ssm.puts[PREFIX + "ALBITOR_USER_RESULT_dev_" + ID]
+        result = ssm.puts[PREFIX + "ALBITOR_USER_RESULT_preview_" + ID]
         self.assertNotIn("Tmp-pass", result)
         self.assertNotIn("example.com", result)
 

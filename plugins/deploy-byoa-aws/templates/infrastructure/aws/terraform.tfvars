@@ -3,7 +3,7 @@
 # only how it is served and who hears about problems is decided here.
 #
 # project_name and environment are set by the deploy workflow (from the repository name and the
-# `dev` GitHub environment); set either here to override.
+# `preview` GitHub environment); set either here to override.
 
 # How the app is served. There is no default: pick one.
 #   none               the CloudFront URL, no Route 53 or ACM. Start here: zero DNS wiring.

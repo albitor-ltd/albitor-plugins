@@ -1,5 +1,5 @@
 variable "name_prefix" {
-  description = "Prefix for every AWS name the module derives, such as plantrain-dev."
+  description = "Prefix for every AWS name the module derives, such as plantrain-preview."
   type        = string
 
   validation {
