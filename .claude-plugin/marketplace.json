@@ -222,8 +222,8 @@
         "source": "git-subdir",
         "url": "albitor-ltd/albitor-plugins",
         "path": "plugins/deploy-byoa-aws",
-        "ref": "deploy-byoa-aws/v0.13.2",
-        "sha": "ed1dae4cf36ef76d2326a69fe5ddfa3ca552292f"
+        "ref": "deploy-byoa-aws/v0.14.0",
+        "sha": "e9f2840dc24ae13815c76e11f95e224e82ae25e9"
       },
       "description": "The deploy-target plugin for a customer's own AWS account: Terraform rendered from albitor.yaml (CloudFront and S3 for the site, API Gateway and a Lambda for the API, DynamoDB tables, alarms, optional DNS) from versioned modules, the CI and deploy workflows, the stale state-lock guard, the preview's demo and verifier accounts, a small in-stack function that applies the platform's invitations and owner recovery to the user pool, and a managed destroy workflow with a destroy receipt.",
       "category": "development",
