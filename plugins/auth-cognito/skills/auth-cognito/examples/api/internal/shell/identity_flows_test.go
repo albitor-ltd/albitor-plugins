@@ -154,6 +154,32 @@ func TestConfirmationRefusalsAreActionable(t *testing.T) {
 	}
 }
 
+// A pool with admin_only recovery refuses forgot-password with NotAuthorizedException. That must
+// read as "ask an administrator", never as a wrong email or password; sign-in's own
+// NotAuthorizedException stays invalid_credentials.
+func TestAdminOnlyRecoveryRefusalIsNotInvalidCredentials(t *testing.T) {
+	f, srv := newFakeCognito(t)
+	h := gateFor(f, srv)
+	notAuthorized := func(map[string]any) (int, any) {
+		return http.StatusBadRequest, map[string]string{"__type": "NotAuthorizedException", "message": "User password cannot be reset in the current state."}
+	}
+	f.answer("ForgotPassword", notAuthorized)
+	f.answer("ConfirmForgotPassword", notAuthorized)
+	f.answer("InitiateAuth", notAuthorized)
+	for _, path := range []string{"forgot", "reset"} {
+		rec := authDo(t, h, http.MethodPost, "/api/auth/"+path, `{"email":"a@example.invalid","code":"123456","password":"Long-enough-1"}`, nil)
+		body := authDecode(t, rec)
+		if rec.Code != http.StatusForbidden || body["code"] != "reset_unavailable" ||
+			body["error"] != "ask an administrator to reset your password" {
+			t.Fatalf("%s = %d %v, want 403 reset_unavailable asking an administrator", path, rec.Code, body)
+		}
+	}
+	rec := authDo(t, h, http.MethodPost, "/api/auth/sign-in", `{"email":"a@example.invalid","password":"wrong-password"}`, nil)
+	if got := authDecode(t, rec)["code"]; rec.Code != http.StatusUnauthorized || got != "invalid_credentials" {
+		t.Fatalf("sign-in = %d %v, want 401 invalid_credentials", rec.Code, got)
+	}
+}
+
 // An allow-list refuses a sign-up from another domain with a clear message and never reaches the
 // pool; sign-in and the people already in the pool are untouched, and an unset list is open.
 func TestSignUpDomainAllowList(t *testing.T) {

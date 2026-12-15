@@ -17,7 +17,9 @@ never switch an app to `open` to make a screen easier to reach:
   platform's demo and verifier accounts are in the app's admin group but not in it) adds people on the **People** screen: the API creates the account with a generated
   temporary password, sends no email, and shows the password once for the administrator to pass on.
   The person signs in with it and is asked for a password of their own (`new_password_required`).
-  Sign-up, confirm, resend, forgot and reset answer 404 `not_found`; the sign-in screen hides those
+  **There is no self-service password reset: an administrator resets it from People. Never add a
+  "Forgot your password?" link, a `/reset` link on sign-in, or serve forgot/reset in an invite-only app,
+  not even "so a colleague can recover".** Sign-up, confirm, resend, forgot and reset answer 404 `not_found`; the sign-in screen hides those
   links and `/sign-up`, `/confirm` and `/reset` send a visitor to `/sign-in`. An administrator can
   also disable, enable and reset the password of a person. People endpoints are live only here, and with no
   `AUTH_USER_ADMIN_GROUP` nobody can use them (403). "Make an administrator" adds the person to both

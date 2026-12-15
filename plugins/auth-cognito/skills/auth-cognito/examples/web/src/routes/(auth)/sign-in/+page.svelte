@@ -1,7 +1,7 @@
 <!-- The sign-in form is the kit's
      `SignInPage` (the same props in every kit), so it takes the kit's look and its error handling.
-     Restyle and reword freely. `?email=` prefills the address. In an invite-only app the sign-up and reset links are hidden. A person's first sign-in with the temporary password the pool
-     emailed swaps it for a short form of kit `Field`s and `Button`, where they choose their own
+     Restyle and reword freely. `?email=` prefills the address. In an invite-only app the sign-up and reset links are hidden. A person's first sign-in with the one-time password an administrator
+     gave them swaps it for a short form of kit `Field`s and `Button`, where they choose their own
      password (data-testid new-password-form, new-password-input, new-password-button). -->
 <script lang="ts">
 	import { onMount, tick } from 'svelte';
