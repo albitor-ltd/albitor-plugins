@@ -178,6 +178,13 @@ final answer; every requirement id shown needs a row, and a row left out is reco
 is a `spec` path the journey does not hold. For every requirement claimed as exercised, cite the
 spec path, the test title, the action and the outcome.
 
+- **A record a spec creates through the screens is named and removed like a seeded one.** When the
+  journey is the person filling in a form (not an API call), name the record with
+  `fixtureScope.uniqueName("...")` so no two walks make the same row, and remove it in the spec's
+  last step, through the app's own delete control or its API with the demo session. Walks repeat on
+  one preview (retries, rewalks, the final pass), so a fixed name left behind piles up as identical
+  rows in the list screens and in the user guide's screenshots.
+
 ## Seeding a deployed preview
 
 A walk of a deployed preview seeds through the app's **real API**, as the demo identity, and nothing
