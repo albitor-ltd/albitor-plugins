@@ -8,6 +8,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ### Changed
 
+- `test-playwright` `0.15.2` (Refs albitor-ltd/albitor#5835; tag follows the merge). The docs now
+  require a spec that creates a record through the screens to name it with
+  `fixtureScope.uniqueName(...)` and remove it in its last step, so repeated walks stop leaving
+  identical rows in the deployed data (and in the guide's screenshots).
+
 - `api-go` `0.17.0`, `test-playwright` `0.15.0`, `data-dynamodb` `0.6.0` (Refs
   albitor-ltd/albitor#5758; tags follow the merge). Supplier outages are no longer confused with app
   faults, and a walk's data no longer collides with real keys. `api-go` adds the

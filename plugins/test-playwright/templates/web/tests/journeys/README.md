@@ -7,6 +7,10 @@ Import `test` and `expect` from `../helpers/journey` (or `../helpers/seed`, whic
 `fixtureScope`), never from `@playwright/test`, and wrap each screen in `journeyStep`. Read
 `web/tests/helpers/journey.ts` and the `test-playwright` skill for the rules.
 
+A spec that creates a record by filling in a screen names it with `fixtureScope.uniqueName(...)`
+and removes it in its last step (the app's delete control, or its API). Walks repeat on one preview,
+so a fixed name left behind piles up as identical rows.
+
 Specs here are written before the screens exist and then pinned: builders make them pass and cannot
 change them.
 
