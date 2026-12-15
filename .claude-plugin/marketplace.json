@@ -200,8 +200,8 @@
         "source": "git-subdir",
         "url": "albitor-ltd/albitor-plugins",
         "path": "plugins/test-playwright",
-        "ref": "test-playwright/v0.15.1",
-        "sha": "5d1db44fa6459a9d6fdbbc4f1dded327a9a15c5c"
+        "ref": "test-playwright/v0.15.3",
+        "sha": "a276f60d81ffdd691adb23ae7957abe4c33d58b9"
       },
       "description": "The test-harness plugin: a Playwright journey harness with a watched browser context, one sign-in for the suite and local test identities, fixtures that clean up after themselves, an axe WCAG 2.2 A/AA audit, and a read-only CI workflow.",
       "category": "development",
@@ -306,8 +306,8 @@
         "source": "git-subdir",
         "url": "albitor-ltd/albitor-plugins",
         "path": "plugins/auth-cognito",
-        "ref": "auth-cognito/v0.13.5",
-        "sha": "ed1dae4cf36ef76d2326a69fe5ddfa3ca552292f"
+        "ref": "auth-cognito/v0.13.6",
+        "sha": "a276f60d81ffdd691adb23ae7957abe4c33d58b9"
       },
       "description": "The auth plugin for the default profile: Amazon Cognito sign-up and sign-in. The API verifies tokens and serves GET /api/me, and the web side keeps a provider-independent session and a route guard. The sign-in calls, the sign-in, sign-up, confirm, reset screens, a Sign out button and the People admin are worked examples in the skill to copy and alter. It declares services.auth.",
       "category": "development",
@@ -328,8 +328,8 @@
         "source": "git-subdir",
         "url": "albitor-ltd/albitor-plugins",
         "path": "plugins/auth-hosted",
-        "ref": "auth-hosted/v0.7.5",
-        "sha": "2895e81f9212a4a197c8ebb1d802ee12dcd60a02"
+        "ref": "auth-hosted/v0.7.6",
+        "sha": "a276f60d81ffdd691adb23ae7957abe4c33d58b9"
       },
       "description": "The auth plugin for the hosted lane: sign-in on the app's Amazon Cognito hosted page by the authorization code flow with PKCE, no password field in the app. The API verifies the ID token, keeps the session in HttpOnly cookies and serves GET /api/me; the web side adds a route guard. The redirect, callback, sign-out and account-deletion routes and the sign-in, sign-out, account and refusal screens are worked examples in the skill to copy and alter. It declares services.auth.",
       "category": "development",
