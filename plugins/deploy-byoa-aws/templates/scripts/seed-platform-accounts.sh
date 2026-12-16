@@ -118,7 +118,7 @@ write_status() {
   fi
 }
 
-if [ -n "$user_admin_group" ] && ! printf '%s' "$user_admin_group" | grep -Eq '^[a-z][a-z0-9-]{1,31}$'; then
+if [ -n "$user_admin_group" ] && ! grep -Eq '^[a-z][a-z0-9-]{1,31}$' <<<"$user_admin_group"; then
   echo "::error::the user-admin group is not a group name" >&2
   exit 1
 fi
@@ -132,7 +132,7 @@ if [ -z "$pool_id" ]; then
   write_status no_pool
   exit 0
 fi
-if ! printf '%s' "$pool_id" | grep -Eq '^[a-z]{2}-[a-z]+-[0-9]_[A-Za-z0-9]{1,32}$'; then
+if ! grep -Eq '^[a-z]{2}-[a-z]+-[0-9]_[A-Za-z0-9]{1,32}$' <<<"$pool_id"; then
   echo "::error::the user pool id is not a pool id" >&2
   exit 1
 fi
@@ -141,7 +141,7 @@ if ! command -v aws >/dev/null 2>&1 || ! command -v python3 >/dev/null 2>&1; the
   exit 1
 fi
 
-if [ -n "$admin_group" ] && ! printf '%s' "$admin_group" | grep -Eq '^[a-z][a-z0-9-]{1,31}$'; then
+if [ -n "$admin_group" ] && ! grep -Eq '^[a-z][a-z0-9-]{1,31}$' <<<"$admin_group"; then
   echo "::error::the admin group is not a group name" >&2
   exit 1
 fi
@@ -150,7 +150,7 @@ roles=()
 if [ -n "$roles_csv" ]; then
   IFS=',' read -r -a roles <<<"$roles_csv"
   for role in "${roles[@]}"; do
-    if ! printf '%s' "$role" | grep -Eq '^[a-z][a-z0-9-]{1,31}$'; then
+    if ! grep -Eq '^[a-z][a-z0-9-]{1,31}$' <<<"$role"; then
       echo "::error::a role is not a group name" >&2
       exit 1
     fi
@@ -164,7 +164,7 @@ if [ -z "$secrets_segment" ]; then
   write_status failed:no_secrets_segment
   exit 1
 fi
-if ! printf '%s' "$secrets_segment" | grep -Eq '^[A-Za-z0-9._-]{1,100}$'; then
+if ! grep -Eq '^[A-Za-z0-9._-]{1,100}$' <<<"$secrets_segment"; then
   echo "::error::the secrets segment is not a plain token" >&2
   write_status failed:no_secrets_segment
   exit 1
@@ -219,7 +219,7 @@ seed_account() {
   if ! create_out="$(aws cognito-idp admin-create-user \
     --user-pool-id "$pool_id" --username "$username" \
     --message-action SUPPRESS --user-attributes "${attributes[@]}" 2>&1)"; then
-    if ! printf '%s' "$create_out" | grep -q 'UsernameExistsException'; then
+    if ! grep -q 'UsernameExistsException' <<<"$create_out"; then
       printf '%s\n' "$create_out" >&2
       echo "::error::could not create the ${label} in ${pool_id}" >&2
       return 1
@@ -319,7 +319,7 @@ seed_owner() {
   fi
   # The API lowercases the address it signs in with, and the pool is case-insensitive.
   email="$(printf '%s' "$email" | tr '[:upper:]' '[:lower:]')"
-  if ! printf '%s' "$email" | grep -Eq '^[a-z0-9._%+-]{1,64}@[a-z0-9.-]{1,255}\.[a-z]{2,63}$'; then
+  if ! grep -Eq '^[a-z0-9._%+-]{1,64}@[a-z0-9.-]{1,255}\.[a-z]{2,63}$' <<<"$email"; then
     echo "::error::the owner's address in the secret store is not an email address" >&2
     return 1
   fi
@@ -345,7 +345,7 @@ json.dump({
     --cli-input-json "file://${payload}" 2>&1)"; then
     rm -f "$payload"
     payload=""
-    if printf '%s' "$create_out" | grep -q 'UsernameExistsException'; then
+    if grep -q 'UsernameExistsException' <<<"$create_out"; then
       echo "the owner already exists: leaving their password alone"
       owner_status="exists"
       # Group membership is idempotent and touches no password, so an owner whose first run died

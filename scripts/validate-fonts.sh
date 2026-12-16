@@ -198,7 +198,7 @@ for pdir in "${dirs[@]}"; do
       if [[ -n "$why" ]]; then err "$face: OFL.txt header is not a copyright line and the stock boilerplate: $why"; fi
       mapfile -t declared < <(declared_rfns "$ofl" | tr '[:upper:]' '[:lower:]' | sort -u)
       if [[ "$rfn" == none ]]; then
-        if ofl_header "$ofl" | grep -qi 'reserved font name'; then
+        if grep -qi 'reserved font name' < <(ofl_header "$ofl"); then
           err "$face: rfn is none but the OFL.txt copyright line declares a Reserved Font Name"
         fi
       else
