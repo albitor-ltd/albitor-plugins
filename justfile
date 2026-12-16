@@ -22,6 +22,7 @@ manifests:
     scripts/test-fonts.sh
     scripts/check-all-internal-references.sh
     scripts/test-check-internal-references.sh
+    scripts/check-auth-cognito-signin.sh
 
 catalogue: catalogue-check catalogue-legacy
 
