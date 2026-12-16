@@ -16,7 +16,7 @@ ofl=fonts/fixture-sans/OFL.txt
 
 case_() { # case_ accept|refuse <name> <mutation function> [error substring a refusal must carry]
   local want="$1" name="$2" mut="$3" msg="${4:-}" d="$tmp/case" got out
-  rm -rf "$d"; cp -r "$base" "$d"
+  rm -rf "$d"; cp -R "$base" "$d"
   (cd "$d" && "$mut")
   if out="$("$validator" "$d" 2>&1)"; then got=accept; else got=refuse; fi
   [[ "$got" == "$want" ]] || { echo "FAIL: $name: wanted $want, got $got: $out" >&2; fail=1; return; }

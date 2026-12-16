@@ -13,7 +13,7 @@ plugs=(font-geometric font-technical)
 fresh() { # a clean copy of the plugins and previews
   rm -rf "$tmp/plugins" "$tmp/albitor"
   mkdir -p "$tmp/plugins" "$tmp/albitor/web/static/fonts"
-  for p in "${plugs[@]}"; do cp -r "$root/plugins/$p" "$tmp/plugins/$p"; done
+  for p in "${plugs[@]}"; do cp -R "$root/plugins/$p" "$tmp/plugins/$p"; done
   PLUGINS_DIR="$tmp/plugins" "$root/scripts/subset-previews.sh" "$tmp/albitor" "${plugs[@]}" 2>/dev/null
 }
 run() { PLUGINS_DIR="$tmp/plugins" "$root/scripts/check-font-previews.sh" "$tmp/albitor" "${plugs[@]}" 2>&1; }
