@@ -54,7 +54,7 @@ Who can sign in is handled for you: every `preview` deploy (`dev` before 0.15.0)
 and the owner adds everyone else: from the app's People screen in an invite-only app, or from the platform, which asks the stack's
 own `user-requests` function to do it (nothing to run in the repository).
 In an invite-only app the same seed also creates the owner (a temporary password, no email, in the
-admin group and the `user-admins` group that gates the People screen), and the
+admin group and every group in `services.auth.user_admin_groups`, or the module's own `user-admins` group when none is declared, which gate the People screen), and the
 `api` module itself grants the function the eight user-administration calls the People screen needs
 on the one pool; in `open` mode it grants none. Do not seed or create users in the stack, and do not
 write a user-pool admin grant of your own: the module owns the only sanctioned one, and the floor

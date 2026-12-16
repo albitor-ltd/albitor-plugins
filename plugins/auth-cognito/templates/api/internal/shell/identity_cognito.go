@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"net/http"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -37,9 +38,13 @@ const (
 	envSignUp = "AUTH_SIGN_UP"
 	// envAdminGroup names the group whose members may manage people (invite_only only).
 	envAdminGroup = "AUTH_ADMIN_GROUP"
-	// envUserAdminGroup names the dedicated group that may manage people (invite_only only). It is
-	// not AUTH_ADMIN_GROUP, which the platform's demo and verifier accounts also belong to. Empty
-	// means nobody may: the People endpoints fail closed.
+	// envUserAdminGroups names the groups whose members may manage people (invite_only only),
+	// comma-separated: any one is enough. People administration is a permission any declared group
+	// can hold (services.auth.user_admin_groups), not a fixed group. Empty means nobody may: the
+	// People endpoints fail closed.
+	envUserAdminGroups = "AUTH_USER_ADMIN_GROUPS"
+	// envUserAdminGroup is the single-group form an app deployed before the list existed is handed.
+	// It is read only when AUTH_USER_ADMIN_GROUPS is unset.
 	envUserAdminGroup = "AUTH_USER_ADMIN_GROUP"
 	// envSignupDomains is services.auth.signup_domains: email domains, comma-separated, each
 	// `example.org` or `*.example.org`. Unset or empty means no limit.
@@ -97,7 +102,7 @@ func signInFromEnv(getenv func(string) string) signIn {
 		cfg := cognitoConfig{
 			Region: strings.TrimSpace(getenv(envRegion)), UserPoolID: pool, ClientID: client,
 			SignUp: strings.TrimSpace(getenv(envSignUp)), AdminGroup: strings.TrimSpace(getenv(envAdminGroup)),
-			UserAdminGroup: strings.TrimSpace(getenv(envUserAdminGroup)),
+			UserAdminGroups: parseUserAdminGroups(getenv(envUserAdminGroups), getenv(envUserAdminGroup)),
 		}
 		domains, err := parseSignupDomains(getenv(envSignupDomains))
 		if err != nil {
@@ -137,8 +142,9 @@ type cognitoConfig struct {
 	SignUp string
 	// AdminGroup is the app's admin group (AUTH_ADMIN_GROUP).
 	AdminGroup string
-	// UserAdminGroup is the group that manages people in an invite_only app.
-	UserAdminGroup string
+	// UserAdminGroups are the groups whose members manage people in an invite_only app: any one
+	// is enough.
+	UserAdminGroups []string
 	// SignupDomains limits who may register to these email domains; empty means anyone.
 	SignupDomains []string
 }
@@ -152,7 +158,35 @@ const (
 func (c cognitoConfig) valid() bool {
 	return apikit.IsSafeToken(c.Region, 32) && apikit.IsSafeToken(c.UserPoolID, 128) && apikit.IsSafeToken(c.ClientID, 128) &&
 		(c.AdminGroup == "" || apikit.IsSafeToken(c.AdminGroup, 128)) &&
-		(c.UserAdminGroup == "" || apikit.IsSafeToken(c.UserAdminGroup, 128))
+		allSafeTokens(c.UserAdminGroups, 128)
+}
+
+// allSafeTokens reports whether every entry is a safe token of at most limit characters.
+func allSafeTokens(values []string, limit int) bool {
+	for _, v := range values {
+		if !apikit.IsSafeToken(v, limit) {
+			return false
+		}
+	}
+	return true
+}
+
+// parseUserAdminGroups reads AUTH_USER_ADMIN_GROUPS (comma-separated), else the single-group
+// AUTH_USER_ADMIN_GROUP an older deploy hands. Blanks and repeats are dropped; none means nobody
+// administers people.
+func parseUserAdminGroups(list, single string) []string {
+	raw := list
+	if strings.TrimSpace(raw) == "" {
+		raw = single
+	}
+	var out []string
+	for _, g := range strings.Split(raw, ",") {
+		g = strings.TrimSpace(g)
+		if g != "" && !slices.Contains(out, g) {
+			out = append(out, g)
+		}
+	}
+	return out
 }
 
 func (c cognitoConfig) issuer() string {
@@ -174,12 +208,12 @@ type cognitoAuth struct {
 	local    bool
 
 	// signUp is the pool's sign-up mode; the zero value is open.
-	signUp         string
-	adminGroup     string
-	userAdminGroup string
-	signupDomains  []string
-	poolID         string
-	region         string
+	signUp          string
+	adminGroup      string
+	userAdminGroups []string
+	signupDomains   []string
+	poolID          string
+	region          string
 }
 
 // domainEntry is one SIGNUP_DOMAINS-style entry: `example.org` or `*.example.org`.
@@ -275,12 +309,12 @@ func newCognitoAuth(cfg cognitoConfig) *cognitoAuth {
 		client:   client,
 		verifier: newCognitoVerifier(cfg.issuer(), cfg.ClientID, cfg.issuer()+"/.well-known/jwks.json", client),
 
-		signUp:         cfg.SignUp,
-		adminGroup:     cfg.AdminGroup,
-		userAdminGroup: cfg.UserAdminGroup,
-		signupDomains:  cfg.SignupDomains,
-		poolID:         cfg.UserPoolID,
-		region:         cfg.Region,
+		signUp:          cfg.SignUp,
+		adminGroup:      cfg.AdminGroup,
+		userAdminGroups: cfg.UserAdminGroups,
+		signupDomains:   cfg.SignupDomains,
+		poolID:          cfg.UserPoolID,
+		region:          cfg.Region,
 	}
 }
 

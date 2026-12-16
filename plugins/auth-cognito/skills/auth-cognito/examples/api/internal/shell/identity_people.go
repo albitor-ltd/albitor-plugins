@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/mail"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -53,9 +54,9 @@ func (a *cognitoAuth) serveSignedInRoute(w http.ResponseWriter, r *http.Request,
 			// Public on purpose: the sign-up screen names the domains it accepts.
 			out["signup_domains"] = a.signupDomains
 		}
-		if a.inviteOnly() && a.userAdminGroup != "" {
-			// A group name is not a secret: the screens use it to offer People only to its members.
-			out["user_admin_group"] = a.userAdminGroup
+		if a.inviteOnly() && len(a.userAdminGroups) > 0 {
+			// Group names are not secrets: the screens use them to offer People only to their members.
+			out["user_admin_groups"] = a.userAdminGroups
 		}
 		apikit.WriteJSON(w, http.StatusOK, out)
 	case "change-password":
@@ -190,7 +191,7 @@ func (a *cognitoAuth) serveDeleteAccount(w http.ResponseWriter, r *http.Request,
 		a.writeCognitoError(w, r, logger, action, cerr)
 		return
 	}
-	if a.inviteOnly() && a.userAdminGroup != "" && id.InGroup(a.userAdminGroup) {
+	if a.inviteOnly() && a.isUserAdmin(id) {
 		other, cerr := a.hasOtherEnabledAdmin(r, id.Email)
 		if cerr != nil {
 			// Cannot tell, so do not risk deleting the last administrator.
@@ -220,8 +221,20 @@ func (a *cognitoAuth) serveDeleteAccount(w http.ResponseWriter, r *http.Request,
 
 // ---- People ----
 
-// requireAdmin lets an invite_only app's user administrator (a member of AUTH_USER_ADMIN_GROUP, not
-// merely of AUTH_ADMIN_GROUP) through. On a refusal it has answered: 404 when
+// isUserAdmin reports whether id is a member of any group that may manage people
+// (AUTH_USER_ADMIN_GROUPS). Any one is enough: people administration is a permission any declared
+// group can hold, not a fixed group.
+func (a *cognitoAuth) isUserAdmin(id identity.Identity) bool {
+	for _, g := range a.userAdminGroups {
+		if id.InGroup(g) {
+			return true
+		}
+	}
+	return false
+}
+
+// requireAdmin lets an invite_only app's user administrator (a member of any of
+// AUTH_USER_ADMIN_GROUPS, not merely of AUTH_ADMIN_GROUP) through. On a refusal it has answered: 404 when
 // the app is not invite-only (the endpoints do not exist), 401 with no session, 403 for anyone
 // outside the admin group.
 func (a *cognitoAuth) requireAdmin(w http.ResponseWriter, r *http.Request, logger *slog.Logger) (identity.Identity, bool) {
@@ -233,11 +246,24 @@ func (a *cognitoAuth) requireAdmin(w http.ResponseWriter, r *http.Request, logge
 	if !ok {
 		return identity.Identity{}, false
 	}
-	if a.userAdminGroup == "" || !id.InGroup(a.userAdminGroup) {
+	if !a.isUserAdmin(id) {
 		writeAuthError(w, http.StatusForbidden, "forbidden", "only an administrator can manage people")
 		return identity.Identity{}, false
 	}
 	return id, true
+}
+
+// adminGrants are the groups "Make an administrator" adds a person to: the app's admin group (when
+// it has one), plus the first user-admin group unless the admin group is itself one of them.
+func (a *cognitoAuth) adminGrants() []string {
+	var groups []string
+	if a.adminGroup != "" {
+		groups = append(groups, a.adminGroup)
+	}
+	if len(a.userAdminGroups) > 0 && !slices.Contains(a.userAdminGroups, a.adminGroup) {
+		groups = append(groups, a.userAdminGroups[0])
+	}
+	return groups
 }
 
 // cognitoUser is the part of a ListUsers entry the list reads.
@@ -348,7 +374,7 @@ func (a *cognitoAuth) hasOtherEnabledAdmin(r *http.Request, email string) (bool,
 // markAdmins sets Admin on each person in the user-admin group, looking at a few people at a time. A
 // lookup that fails leaves that person unmarked: the list is information, not a decision.
 func (a *cognitoAuth) markAdmins(r *http.Request, users []cognitoUser, people []person) {
-	if a.userAdminGroup == "" {
+	if len(a.userAdminGroups) == 0 {
 		return
 	}
 	var wg sync.WaitGroup
@@ -370,7 +396,7 @@ func (a *cognitoAuth) markAdmins(r *http.Request, users []cognitoUser, people []
 				return
 			}
 			for _, g := range out.Groups {
-				if g.GroupName == a.userAdminGroup {
+				if slices.Contains(a.userAdminGroups, g.GroupName) {
 					people[i].Admin = true
 				}
 			}
@@ -418,11 +444,12 @@ func (a *cognitoAuth) servePeopleCreate(w http.ResponseWriter, r *http.Request, 
 		a.writePeopleError(w, r, logger, "create", cerr)
 		return
 	}
-	// "Make an administrator" is the app's admin group (when it has one) and the user-admin group.
+	// "Make an administrator" is the app's admin group (when it has one) and, unless the admin group
+	// already lets them manage people, the first user-admin group.
 	admin := false
 	if body.Admin {
 		admin = true
-		for _, group := range []string{a.adminGroup, a.userAdminGroup} {
+		for _, group := range a.adminGrants() {
 			if group == "" {
 				continue
 			}

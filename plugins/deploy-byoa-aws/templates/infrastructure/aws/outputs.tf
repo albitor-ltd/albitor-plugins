@@ -53,9 +53,9 @@ output "auth_sign_up" {
   value       = try(module.auth[0].invite_only ? "invite_only" : "open", "")
 }
 
-output "auth_user_admin_group" {
-  description = "The group whose members administer people in an invite_only app (empty in open mode or with no services.auth). The deploy's seed puts the owner in it, and the demo and verifier accounts in no way."
-  value       = try(module.auth[0].user_admin_group, "")
+output "auth_user_admin_groups" {
+  description = "The groups whose members administer people in an invite_only app, comma-separated (empty in open mode or with no services.auth): services.auth.user_admin_groups, else the module's own user-admins group. The deploy's seed puts the owner in each, and the demo and verifier accounts in none of them unless they are in the admin group."
+  value       = join(",", try(module.auth[0].user_admin_groups, []))
 }
 
 output "auth_groups" {

@@ -8,6 +8,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ### Changed
 
+- `deploy-byoa-aws` `0.16.0` and `auth-cognito` `0.14.0` (Refs albitor-ltd/albitor#5868; tags follow
+  the merge). People administration is a permission any declared group can hold, not one fixed
+  `user-admins` group: the `auth` module takes `user_admin_groups` (each one of `groups`;
+  `services.auth.user_admin_groups`), hands the function `AUTH_USER_ADMIN_GROUPS`
+  (comma-separated; `AUTH_USER_ADMIN_GROUP` stays as the first, for apps deployed before), and the
+  deploy's seed puts the owner in each. With none declared the module still makes its own
+  `user-admins` group, so the owner can administer people as before. The auth-cognito API
+  (`requireAdmin`, the People list) and `GET /api/auth/config` (`user_admin_groups`) read the list;
+  the example UI shows People only to a member of any of them. Groups carry no role ARN, so no AWS
+  privilege changes.
 - `auth` `0.8.0`, `auth-cognito` `0.13.7`, `auth-hosted` `0.7.7` (Refs albitor-ltd/albitor#5839;
   tags follow the merge). The journey-fixture seed script now seeds in `preview` (or `dev`, for an
   app made before the rename), and the skills say "every preview deploy".

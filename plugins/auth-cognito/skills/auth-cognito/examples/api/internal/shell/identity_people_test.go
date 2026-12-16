@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -51,11 +52,11 @@ func inviteOnlyGate(f *fakeCognito, srv *httptest.Server, logger *slog.Logger) h
 		client:   srv.Client(),
 		verifier: newCognitoVerifier(f.issuer, testClientID, f.issuer+"/.well-known/jwks.json", srv.Client()),
 
-		signUp:         signUpInviteOnly,
-		adminGroup:     testAdminGroup,
-		userAdminGroup: testUserAdminGroup,
-		poolID:         "eu-west-2_pool",
-		region:         "eu-west-2",
+		signUp:          signUpInviteOnly,
+		adminGroup:      testAdminGroup,
+		userAdminGroups: []string{testUserAdminGroup},
+		poolID:          "eu-west-2_pool",
+		region:          "eu-west-2",
 	}}
 	registerIdentityRoutes(mux, setup, logger)
 	return newIdentityGate(mux, setup, logger)
@@ -595,7 +596,7 @@ func TestAdminCallsFailClosedWithoutCredentials(t *testing.T) {
 	setup := signIn{auth: &cognitoAuth{
 		clientID: testClientID, endpoint: srv.URL + "/", client: srv.Client(),
 		verifier: newCognitoVerifier(f.issuer, testClientID, f.issuer+"/.well-known/jwks.json", srv.Client()),
-		signUp:   signUpInviteOnly, adminGroup: testAdminGroup, userAdminGroup: testUserAdminGroup, poolID: "p", region: "eu-west-2",
+		signUp:   signUpInviteOnly, adminGroup: testAdminGroup, userAdminGroups: []string{testUserAdminGroup}, poolID: "p", region: "eu-west-2",
 	}}
 	registerIdentityRoutes(mux, setup, identityTestLogger())
 	rec := authDo(t, newIdentityGate(mux, setup, identityTestLogger()), http.MethodGet, "/api/auth/users", "", adminToken(f))
@@ -618,15 +619,70 @@ func TestPeopleFailClosedWithoutAUserAdminGroup(t *testing.T) {
 	if rec.Code != http.StatusForbidden || len(f.calls) != 0 {
 		t.Fatalf("no user-admin group = %d, calls %v; want 403 and no pool call", rec.Code, f.calls)
 	}
-	if got := authDecode(t, authDo(t, h, http.MethodGet, "/api/auth/config", "", nil)); got["user_admin_group"] != nil {
-		t.Fatalf("config = %v, want no user_admin_group", got)
+	if got := authDecode(t, authDo(t, h, http.MethodGet, "/api/auth/config", "", nil)); got["user_admin_groups"] != nil {
+		t.Fatalf("config = %v, want no user_admin_groups", got)
 	}
 }
 
 func TestConfigNamesTheUserAdminGroup(t *testing.T) {
 	f, srv := newFakeCognito(t)
 	rec := authDo(t, inviteOnlyGate(f, srv, identityTestLogger()), http.MethodGet, "/api/auth/config", "", nil)
-	if got := authDecode(t, rec)["user_admin_group"]; got != testUserAdminGroup {
-		t.Fatalf("config user_admin_group = %v", got)
+	got, _ := authDecode(t, rec)["user_admin_groups"].([]any)
+	if len(got) != 1 || got[0] != testUserAdminGroup {
+		t.Fatalf("config user_admin_groups = %v", got)
+	}
+}
+
+// People administration is a permission any declared group can hold: a member of any listed group
+// is let through, a member of none is refused.
+func TestAnyUserAdminGroupAdministersPeople(t *testing.T) {
+	f, srv := newFakeCognito(t)
+	f.answer("ListUsers", func(map[string]any) (int, any) { return http.StatusOK, map[string]any{"Users": []any{}} })
+	mux := http.NewServeMux()
+	setup := signIn{auth: &cognitoAuth{
+		clientID: testClientID, endpoint: srv.URL + "/", client: srv.Client(),
+		verifier: newCognitoVerifier(f.issuer, testClientID, f.issuer+"/.well-known/jwks.json", srv.Client()),
+		signUp:   signUpInviteOnly, adminGroup: testAdminGroup, userAdminGroups: []string{"managers", "owners"},
+		poolID: "p", region: "eu-west-2",
+	}}
+	registerIdentityRoutes(mux, setup, identityTestLogger())
+	h := newIdentityGate(mux, setup, identityTestLogger())
+	for _, group := range []string{"managers", "owners"} {
+		tok := withBearer(f.token("u-"+group, map[string]any{"cognito:groups": []string{group}}))
+		if rec := authDo(t, h, http.MethodGet, "/api/auth/users", "", tok); rec.Code != http.StatusOK {
+			t.Fatalf("a member of %s = %d, want 200", group, rec.Code)
+		}
+	}
+	other := withBearer(f.token("u-other", map[string]any{"cognito:groups": []string{testAdminGroup, "staff"}}))
+	if rec := authDo(t, h, http.MethodGet, "/api/auth/users", "", other); rec.Code != http.StatusForbidden {
+		t.Fatalf("a member of no user-admin group = %d, want 403", rec.Code)
+	}
+}
+
+func TestParseUserAdminGroups(t *testing.T) {
+	cases := []struct {
+		list, single string
+		want         []string
+	}{
+		{"managers, owners ,managers", "old", []string{"managers", "owners"}},
+		{"", "old", []string{"old"}},
+		{"  ", "", nil},
+	}
+	for _, c := range cases {
+		if got := parseUserAdminGroups(c.list, c.single); !slices.Equal(got, c.want) {
+			t.Errorf("parseUserAdminGroups(%q, %q) = %v, want %v", c.list, c.single, got, c.want)
+		}
+	}
+}
+
+// "Make an administrator" adds the admin group and the first user-admin group, once each.
+func TestAdminGrants(t *testing.T) {
+	a := &cognitoAuth{adminGroup: "admins", userAdminGroups: []string{"managers", "owners"}}
+	if got := a.adminGrants(); !slices.Equal(got, []string{"admins", "managers"}) {
+		t.Fatalf("grants = %v", got)
+	}
+	a.adminGroup = "owners"
+	if got := a.adminGrants(); !slices.Equal(got, []string{"owners"}) {
+		t.Fatalf("grants when the admin group is a user-admin group = %v", got)
 	}
 }
