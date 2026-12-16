@@ -222,8 +222,8 @@
         "source": "git-subdir",
         "url": "albitor-ltd/albitor-plugins",
         "path": "plugins/deploy-byoa-aws",
-        "ref": "deploy-byoa-aws/v0.15.0",
-        "sha": "a1abf6f121b2042f49a68256b936e044fb48df80"
+        "ref": "deploy-byoa-aws/v0.16.0",
+        "sha": "bd4c769486f67f16fc1214f17abed4b2d8b8cb6d"
       },
       "description": "The deploy-target plugin for a customer's own AWS account: Terraform rendered from albitor.yaml (CloudFront and S3 for the site, API Gateway and a Lambda for the API, DynamoDB tables, alarms, optional DNS) from versioned modules, the CI and deploy workflows, the stale state-lock guard, the preview's demo and verifier accounts, a small in-stack function that applies the platform's invitations and owner recovery to the user pool, and a managed destroy workflow with a destroy receipt.",
       "category": "development",
@@ -306,8 +306,8 @@
         "source": "git-subdir",
         "url": "albitor-ltd/albitor-plugins",
         "path": "plugins/auth-cognito",
-        "ref": "auth-cognito/v0.13.7",
-        "sha": "a1abf6f121b2042f49a68256b936e044fb48df80"
+        "ref": "auth-cognito/v0.14.0",
+        "sha": "bd4c769486f67f16fc1214f17abed4b2d8b8cb6d"
       },
       "description": "The auth plugin for the default profile: Amazon Cognito sign-up and sign-in. The API verifies tokens and serves GET /api/me, and the web side keeps a provider-independent session and a route guard. The sign-in calls, the sign-in, sign-up, confirm, reset screens, a Sign out button and the People admin are worked examples in the skill to copy and alter. It declares services.auth.",
       "category": "development",
