@@ -90,28 +90,38 @@ export type SignUpMode = 'open' | 'invite_only';
 
 interface AuthConfig {
 	mode: SignUpMode;
-	/** The group whose members manage people (invite_only); empty when there is none. */
-	userAdminGroup: string;
+	/** The groups whose members manage people (invite_only), any one enough; empty when there are none. */
+	userAdminGroups: string[];
 }
 
 let authConfig: Promise<AuthConfig> | null = null;
 
 function getAuthConfig(): Promise<AuthConfig> {
-	if (typeof window === 'undefined') return Promise.resolve({ mode: 'open', userAdminGroup: '' });
-	authConfig ??= get<{ sign_up?: unknown; user_admin_group?: unknown }>('/auth/config')
+	if (typeof window === 'undefined') return Promise.resolve({ mode: 'open', userAdminGroups: [] });
+	authConfig ??= get<{ sign_up?: unknown; user_admin_groups?: unknown }>('/auth/config')
 		.then((c): AuthConfig => ({
 			mode: c?.sign_up === 'invite_only' ? 'invite_only' : 'open',
-			userAdminGroup: typeof c?.user_admin_group === 'string' ? c.user_admin_group : ''
+			userAdminGroups: Array.isArray(c?.user_admin_groups)
+				? c.user_admin_groups.filter((g): g is string => typeof g === 'string' && g !== '')
+				: []
 		}))
 		.catch((): AuthConfig => {
 			authConfig = null;
-			return { mode: 'open', userAdminGroup: '' };
+			return { mode: 'open', userAdminGroups: [] };
 		});
 	return authConfig;
 }
 
-/** The group whose members manage people, for screens that offer People only to them. */
-export const getUserAdminGroup = async () => (await getAuthConfig()).userAdminGroup;
+/** The groups whose members manage people, for screens that offer People only to them. */
+export const getUserAdminGroups = async () => (await getAuthConfig()).userAdminGroups;
+
+/**
+ * Whether someone in `memberOf` may manage people: a member of ANY of the user-admin groups. People
+ * administration is a permission any declared group can hold, so admin controls render only when
+ * this is true, never on a group name written into the screen.
+ */
+export const canManagePeople = (userAdminGroups: string[], memberOf: string[]) =>
+	userAdminGroups.some((g) => memberOf.includes(g));
 
 /**
  * The app's sign-up mode, from the public GET /api/auth/config. It is asked once per page load. A

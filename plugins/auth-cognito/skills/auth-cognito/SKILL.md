@@ -12,9 +12,11 @@ A person can sign in and reach a protected route. How they get an account is
 `invite_only`. An internal tool stays invite-only unless the plan says people may register themselves;
 never switch an app to `open` to make a screen easier to reach:
 
-- **`invite_only`** (the default). Nobody registers themselves. A user administrator (a member of the
-  dedicated `AUTH_USER_ADMIN_GROUP`, which holds the owner and whoever the owner promotes; the
-  platform's demo and verifier accounts are in the app's admin group but not in it) adds people on the **People** screen: the API creates the account with a generated
+- **`invite_only`** (the default). Nobody registers themselves. A user administrator (a member of
+  ANY group in `AUTH_USER_ADMIN_GROUPS`, comma-separated: `services.auth.user_admin_groups`, by
+  default the role that manages people, else the module's own `user-admins` group; the owner is in
+  each, and whoever the owner promotes; the
+  platform's demo and verifier accounts are in the app's admin group but not necessarily in it) adds people on the **People** screen: the API creates the account with a generated
   temporary password, sends no email, and shows the password once for the administrator to pass on.
   The person signs in with it and is asked for a password of their own (`new_password_required`).
   **There is no self-service password reset: an administrator resets it from People. Never add a
@@ -22,8 +24,12 @@ never switch an app to `open` to make a screen easier to reach:
   not even "so a colleague can recover".** Sign-up, confirm, resend, forgot and reset answer 404 `not_found`; the sign-in screen hides those
   links and `/sign-up`, `/confirm` and `/reset` send a visitor to `/sign-in`. An administrator can
   also disable, enable and reset the password of a person. People endpoints are live only here, and with no
-  `AUTH_USER_ADMIN_GROUP` nobody can use them (403). "Make an administrator" adds the person to both
-  `AUTH_ADMIN_GROUP` and the user-admin group.
+  `AUTH_USER_ADMIN_GROUPS` nobody can use them (403). "Make an administrator" adds the person to
+  `AUTH_ADMIN_GROUP` and, unless that already is a user-admin group, the first user-admin group.
+  **People administration is a permission any declared group can hold, so admin controls (the People
+  link, the invite and enable/disable/reset actions) render only for a member of one of those
+  groups, read from `GET /api/auth/config` (`user_admin_groups`) with `canManagePeople`. Never gate
+  them on a group name written into the screen or on the app's own role names.**
 - **`open`** (self sign-up). A first-time visitor registers, confirms their email, signs in. The
   People endpoints answer 404 and nothing in the pool changes from before.
   **An unconfirmed person is never stuck, and never deleted.** Someone who signed up but never
@@ -51,7 +57,7 @@ Keep the sign-up and sign-in screens showing the API's message.
 All of that is in the repository: read it, then extend it. The plugin declares `services.auth`
 (provider `cognito`, posture `private`) in `albitor.yaml`; the deploy target realises the user pool
 and hands the function `AUTH_USER_POOL_ID`, `AUTH_CLIENT_ID`, `AWS_REGION`, `AUTH_SIGN_UP`,
-`AUTH_ADMIN_GROUP` and `AUTH_USER_ADMIN_GROUP`. There is no Terraform and no pool id in the repository.
+`AUTH_ADMIN_GROUP` and `AUTH_USER_ADMIN_GROUPS`. There is no Terraform and no pool id in the repository.
 
 ## Seeded files (the app's own)
 
@@ -139,7 +145,7 @@ readable by page script. A script or test client may send `Authorization: Bearer
   and would sign people out. Never add a GET route or nav entry that signs out. The app's navigation
   is shown only when `getSession()` finds someone (`+layout.ts`'s `showNav`). `change-password/` has its own `nav.ts`. The People screen has none (the nav is
   static); the change-password screen links to it for user-admin-group members, which
-  `GET /api/auth/config` names as `user_admin_group`. People keeps its `people-*` test ids, shows the
+  `GET /api/auth/config` names as `user_admin_groups`. People keeps its `people-*` test ids, shows the
   one-time password with a copy button, and nudges the administrator to add a second one while
   there is only one user administrator.
 - **Public pages.** `PUBLIC_PATHS` in `guard.ts` lists the public paths (the sign-in, sign-up, confirm,

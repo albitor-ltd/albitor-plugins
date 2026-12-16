@@ -3,6 +3,13 @@ locals {
   # (platformSeededGroup), and var.groups refuses it.
   seeded_group = "platform-seeded"
 
+  # Who administers people: the declared user_admin_groups, else the module's own fallback group.
+  # Empty in open mode, where nothing administers people.
+  own_user_admin_group = var.sign_up == "invite_only" && length(var.user_admin_groups) == 0
+  user_admin_groups = var.sign_up != "invite_only" ? [] : (
+    length(var.user_admin_groups) > 0 ? var.user_admin_groups : [var.user_admin_group]
+  )
+
   admin_group = var.admin_group != "" ? var.admin_group : (length(var.groups) > 0 ? var.groups[0] : "")
 }
 
@@ -36,9 +43,9 @@ output "seeded_group" {
   value       = aws_cognito_user_group.seeded.name
 }
 
-output "user_admin_group" {
-  description = "The group whose members administer people in an invite_only app (the seed puts the owner in it); empty in open mode, where nothing administers people."
-  value       = var.sign_up == "invite_only" ? var.user_admin_group : ""
+output "user_admin_groups" {
+  description = "The groups whose members administer people in an invite_only app, any one enough (the seed puts the owner in each): services.auth.user_admin_groups, else the module's own user-admins group; empty in open mode, where nothing administers people."
+  value       = local.user_admin_groups
 }
 
 output "invite_only" {
@@ -47,16 +54,17 @@ output "invite_only" {
 }
 
 output "env" {
-  description = "The environment the function is handed: AUTH_USER_POOL_ID, AUTH_CLIENT_ID, AUTH_SIGN_UP (invite_only or open: which API actions answer) and AUTH_ADMIN_GROUP (the app's admin role) and AUTH_USER_ADMIN_GROUP (who may administer people; empty in open), AUTH_SIGNUP_DOMAINS (services.auth.signup_domains, comma-joined; empty means no limit), AUTH_POSTURE (private or public) and, with public routes, AUTH_PUBLIC_ROUTES (services.auth.public_routes as written, comma-joined) and AUTH_PUBLIC_BODY_MAX (the byte cap on a public write body), which the auth-cognito plugin reads (Lambda sets AWS_REGION itself)."
+  description = "The environment the function is handed: AUTH_USER_POOL_ID, AUTH_CLIENT_ID, AUTH_SIGN_UP (invite_only or open: which API actions answer) and AUTH_ADMIN_GROUP (the app's admin role) and AUTH_USER_ADMIN_GROUPS (the groups that may administer people, comma-joined; empty in open) and AUTH_USER_ADMIN_GROUP (the first of them, for an app deployed before the list), AUTH_SIGNUP_DOMAINS (services.auth.signup_domains, comma-joined; empty means no limit), AUTH_POSTURE (private or public) and, with public routes, AUTH_PUBLIC_ROUTES (services.auth.public_routes as written, comma-joined) and AUTH_PUBLIC_BODY_MAX (the byte cap on a public write body), which the auth-cognito plugin reads (Lambda sets AWS_REGION itself)."
   value = merge(
     {
-      AUTH_USER_POOL_ID     = aws_cognito_user_pool.this.id
-      AUTH_CLIENT_ID        = aws_cognito_user_pool_client.this.id
-      AUTH_SIGN_UP          = var.sign_up
-      AUTH_ADMIN_GROUP      = local.admin_group
-      AUTH_USER_ADMIN_GROUP = var.sign_up == "invite_only" ? var.user_admin_group : ""
-      AUTH_SIGNUP_DOMAINS   = join(",", var.signup_domains)
-      AUTH_POSTURE          = var.posture
+      AUTH_USER_POOL_ID      = aws_cognito_user_pool.this.id
+      AUTH_CLIENT_ID         = aws_cognito_user_pool_client.this.id
+      AUTH_SIGN_UP           = var.sign_up
+      AUTH_ADMIN_GROUP       = local.admin_group
+      AUTH_USER_ADMIN_GROUPS = join(",", local.user_admin_groups)
+      AUTH_USER_ADMIN_GROUP  = try(local.user_admin_groups[0], "")
+      AUTH_SIGNUP_DOMAINS    = join(",", var.signup_domains)
+      AUTH_POSTURE           = var.posture
     },
     length(var.public_routes) > 0 ? {
       AUTH_PUBLIC_ROUTES   = join(",", var.public_routes)

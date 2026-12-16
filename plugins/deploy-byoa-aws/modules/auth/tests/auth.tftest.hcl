@@ -103,8 +103,8 @@ run "invite_only_creates_the_people_admin_group_and_hands_it_to_the_api" {
     error_message = "invite_only creates the dedicated people-admin group"
   }
   assert {
-    condition     = output.user_admin_group == "user-admins" && output.env.AUTH_USER_ADMIN_GROUP == "user-admins"
-    error_message = "the group is an output and in the function's environment"
+    condition     = output.user_admin_groups == tolist(["user-admins"]) && output.env.AUTH_USER_ADMIN_GROUPS == "user-admins" && output.env.AUTH_USER_ADMIN_GROUP == "user-admins"
+    error_message = "the fallback group is an output and in the function's environment, in both forms"
   }
   assert {
     condition     = output.admin_group == "staff" && length(aws_cognito_user_group.this) == 1
@@ -118,9 +118,47 @@ run "open_mode_has_no_people_admin_group" {
     sign_up = "open"
   }
   assert {
-    condition     = length(aws_cognito_user_group.user_admin) == 0 && output.user_admin_group == "" && output.env.AUTH_USER_ADMIN_GROUP == ""
+    condition     = length(aws_cognito_user_group.user_admin) == 0 && length(output.user_admin_groups) == 0 && output.env.AUTH_USER_ADMIN_GROUPS == "" && output.env.AUTH_USER_ADMIN_GROUP == ""
     error_message = "open: nothing administers people, so no group exists and the environment names none"
   }
+}
+
+run "declared_user_admin_groups_administer_people_and_make_no_extra_group" {
+  command = plan
+  variables {
+    groups            = ["manager", "owner", "staff"]
+    user_admin_groups = ["manager", "owner"]
+  }
+  assert {
+    condition     = length(aws_cognito_user_group.user_admin) == 0 && length(aws_cognito_user_group.this) == 3
+    error_message = "the declared groups are the permission; no further group is created"
+  }
+  assert {
+    condition     = output.user_admin_groups == tolist(["manager", "owner"]) && output.env.AUTH_USER_ADMIN_GROUPS == "manager,owner" && output.env.AUTH_USER_ADMIN_GROUP == "manager"
+    error_message = "the function is handed every one, and the first in the single-group form"
+  }
+}
+
+run "open_mode_ignores_user_admin_groups" {
+  command = plan
+  variables {
+    sign_up           = "open"
+    groups            = ["manager"]
+    user_admin_groups = ["manager"]
+  }
+  assert {
+    condition     = length(output.user_admin_groups) == 0 && output.env.AUTH_USER_ADMIN_GROUPS == ""
+    error_message = "open: nothing administers people"
+  }
+}
+
+run "a_user_admin_group_must_be_declared" {
+  command = plan
+  variables {
+    groups            = ["staff"]
+    user_admin_groups = ["manager"]
+  }
+  expect_failures = [var.user_admin_groups]
 }
 
 run "the_people_admin_group_cannot_collide_with_an_app_group" {

@@ -7,7 +7,8 @@ import {
 	enablePerson,
 	forgot,
 	getSignUpMode,
-	getUserAdminGroup,
+	canManagePeople,
+	getUserAdminGroups,
 	invitePerson,
 	listPeople,
 	newPassword,
@@ -180,12 +181,18 @@ describe('the sign-up mode', () => {
 		expect(fetch.mock.calls[0][0]).toBe('/api/auth/config');
 	});
 
-	it('carries the user-admin group name when the API names one', async () => {
-		stubFetch(() => json(200, { sign_up: 'invite_only', user_admin_group: 'user-admins' }));
-		expect(await getUserAdminGroup()).toBe('user-admins');
+	it('carries the user-admin group names when the API names them', async () => {
+		stubFetch(() => json(200, { sign_up: 'invite_only', user_admin_groups: ['managers', 'owners'] }));
+		expect(await getUserAdminGroups()).toEqual(['managers', 'owners']);
 		resetSignUpMode();
 		stubFetch(() => json(200, { sign_up: 'open' }));
-		expect(await getUserAdminGroup()).toBe('');
+		expect(await getUserAdminGroups()).toEqual([]);
+	});
+
+	it('lets a member of any user-admin group manage people, and nobody else', () => {
+		expect(canManagePeople(['managers', 'owners'], ['staff', 'owners'])).toBe(true);
+		expect(canManagePeople(['managers', 'owners'], ['staff'])).toBe(false);
+		expect(canManagePeople([], ['managers'])).toBe(false);
 	});
 
 	it('reads open from the API, and from anything it cannot read', async () => {

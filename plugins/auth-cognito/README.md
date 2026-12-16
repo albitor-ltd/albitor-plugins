@@ -33,7 +33,7 @@ It requires `api-runtime@1`, `web-framework@1` and `component-kit@2` (an exact m
 contributes `services.auth` (`provider: cognito`, `posture: private`) and no Terraform. It does not
 set `sign_up`: the plan supplies it (default `invite_only`). The deploy target realises the pool and
 hands the function `AUTH_USER_POOL_ID`, `AUTH_CLIENT_ID`, `AWS_REGION`, `AUTH_SIGN_UP`,
-`AUTH_ADMIN_GROUP` and `AUTH_USER_ADMIN_GROUP`. The module stays stdlib-only, because `api/go.mod` is `api-go`'s
+`AUTH_ADMIN_GROUP` and `AUTH_USER_ADMIN_GROUPS`. The module stays stdlib-only, because `api/go.mod` is `api-go`'s
 (ADR-0090 amendment 3).
 
 Switching auth after the first compose keeps the files you were seeded with (they are app-owned):
@@ -96,7 +96,7 @@ punycode (`xn--`) for an IDN domain. Entries are lower-case; a trailing-dot or l
   pool that still refuses a reset with `NotAuthorizedException` (`admin_only` recovery) answers 403
   `reset_unavailable`, never `invalid_credentials`; the sign-in screen hides those links and
   `/sign-up`, `/confirm`, `/reset` redirect to `/sign-in`. User administrators
-  (members of `AUTH_USER_ADMIN_GROUP`, not merely of `AUTH_ADMIN_GROUP`) manage people on `/people`: `GET`/`POST /api/auth/users`,
+  (members of any group in `AUTH_USER_ADMIN_GROUPS`, not merely of `AUTH_ADMIN_GROUP`; an app deployed before the list reads the single `AUTH_USER_ADMIN_GROUP`) manage people on `/people`: `GET`/`POST /api/auth/users`,
   `POST /api/auth/users/{disable,enable,reset-password}`. Creating a person calls `AdminCreateUser`
   with `MessageAction=SUPPRESS` and `email_verified=true` and a generated temporary password; nothing
   is emailed. The password is in the response once, with `Cache-Control: no-store`, and is never

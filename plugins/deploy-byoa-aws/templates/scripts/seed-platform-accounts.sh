@@ -2,7 +2,7 @@
 # Starting point (deploy-byoa-aws). Seeds the app's two platform accounts into its Cognito user
 # pool, once per deploy, from the deploy job and never from the request-serving function.
 #
-#   scripts/seed-platform-accounts.sh <user-pool-id> <secrets-segment> [<admin-group> [<roles> [<sign-up> [<user-admin-group>]]]]
+#   scripts/seed-platform-accounts.sh <user-pool-id> <secrets-segment> [<admin-group> [<roles> [<sign-up> [<user-admin-groups>]]]]
 #
 # Two accounts, one mechanism. The DEMO account is the app owner's: they sign
 # in with it to try the app on handover day. The VERIFIER account is the platform's own: its checks sign
@@ -55,13 +55,13 @@
 # must not reset one they chose); only their admin-group membership is re-ensured, which is idempotent. A missing parameter is a loud skip (owner_status=absent), never a failure.
 # The temporary password reaches Cognito through a 0600 request file, never argv. In open mode
 # nothing is seeded (owner_status=skipped_open); the owner joins the admin group and, to use the
-# People screen, the <user-admin-group> (no other account is ever put in it); anyone may register. A <sign-up> of "" (an older
+# People screen, every group in <user-admin-groups>, comma-separated (the admin group, if it is one, still takes the demo and verifier accounts; no other account is put in the rest); anyone may register. A <sign-up> of "" (an older
 # caller) seeds no owner and writes no owner_status. The platform's second verifier, verifier-b,
 # is seeded like the verifier (permanent password) from
 #   /albitor/apps/<secrets segment>/secrets/ALBITOR_VERIFIER_B_ACCOUNT_PASSWORD
 # so cross-account and other-role isolation can be proved; its absence is a warning only and not a
 # seed_status. It is never an admin: it joins the LOWEST declared non-manage role, the last group
-# in <roles> that is neither <admin-group> nor <user-admin-group> (the order of the list runs from
+# in <roles> that is neither <admin-group> nor in <user-admin-groups> (the order of the list runs from
 # most to least privileged), so a spec that signs in as verifier-b is refused what a lower role is
 # refused. With no such role it holds no group. It claims no role in seeded_roles (the role's own
 # account does).
@@ -98,7 +98,11 @@ secrets_segment="${2:-}"
 admin_group="${3:-}"
 roles_csv="${4:-}"
 sign_up="${5:-}"
-user_admin_group="${6:-}"
+user_admin_groups_csv="${6:-}"
+user_admin_groups=()
+if [ -n "$user_admin_groups_csv" ]; then
+  IFS=, read -r -a user_admin_groups <<<"$user_admin_groups_csv"
+fi
 
 # seeded_roles is the group the accounts were added to, or empty. It is written beside every
 # seed_status so a reader never has to tell "absent" from "none".
@@ -118,10 +122,12 @@ write_status() {
   fi
 }
 
-if [ -n "$user_admin_group" ] && ! grep -Eq '^[a-z][a-z0-9-]{1,31}$' <<<"$user_admin_group"; then
-  echo "::error::the user-admin group is not a group name" >&2
-  exit 1
-fi
+for group in ${user_admin_groups[@]+"${user_admin_groups[@]}"}; do
+  if ! grep -Eq '^[a-z][a-z0-9-]{1,31}$' <<<"$group"; then
+    echo "::error::a user-admin group is not a group name" >&2
+    exit 1
+  fi
+done
 if [ -n "$sign_up" ] && [ "$sign_up" != "invite_only" ] && [ "$sign_up" != "open" ]; then
   echo "::error::the sign-up mode is not invite_only or open" >&2
   exit 1
@@ -289,12 +295,15 @@ read_secret() {
   printf '%s' "$value"
 }
 
-# add_owner_to_groups <email>: the admin group and the user-admin group, each only when named.
+# add_owner_to_groups <email>: the admin group and every user-admin group, each only when named and
+# once.
 # Idempotent and touches no password.
 add_owner_to_groups() {
-  local group
-  for group in "$admin_group" "$user_admin_group"; do
+  local group seen=" "
+  for group in "$admin_group" ${user_admin_groups[@]+"${user_admin_groups[@]}"}; do
     [ -n "$group" ] || continue
+    case "$seen" in *" $group "*) continue ;; esac
+    seen="${seen}${group} "
     if ! aws cognito-idp admin-add-user-to-group \
       --user-pool-id "$pool_id" --username "$1" --group-name "$group" >/dev/null; then
       echo "::error::could not add the owner to the ${group} group in ${pool_id}" >&2
@@ -370,10 +379,14 @@ status=0
 seed_account "demo account" demo "$demo_username" ALBITOR_DEMO_ACCOUNT_PASSWORD "$demo_display_name" "$admin_group" yes || status=1
 seed_account "verifier account" verifier "$verifier_username" ALBITOR_VERIFIER_ACCOUNT_PASSWORD "" "$admin_group" yes || status=1
 # Verifier-b is the second identity for "another role is refused" specs, so it holds the lowest
-# declared role that does not manage people (never the admin or user-admin group), or none.
+# declared role that does not manage people (never the admin or a user-admin group), or none.
 verifier_b_group=""
 for role in ${roles[@]+"${roles[@]}"}; do
-  if [ "$role" != "$admin_group" ] && [ "$role" != "$user_admin_group" ]; then
+  is_manager=no
+  for group in "$admin_group" ${user_admin_groups[@]+"${user_admin_groups[@]}"}; do
+    [ "$role" = "$group" ] && is_manager=yes
+  done
+  if [ "$is_manager" = no ]; then
     verifier_b_group="$role"
   fi
 done

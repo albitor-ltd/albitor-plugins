@@ -513,6 +513,25 @@ func TestSeedPlatformAccountsPutsOnlyTheOwnerInTheUserAdminGroup(t *testing.T) {
 	}
 }
 
+// People administration is a permission any declared group can hold: the owner joins every listed
+// group (and the admin group), once each, and no fixture joins any of them.
+func TestSeedPlatformAccountsPutsTheOwnerInEveryUserAdminGroup(t *testing.T) {
+	r := runScript(t, "seed-platform-accounts.sh", withOwner(map[string]string{"params/ALBITOR_VERIFIER_B_ACCOUNT_PASSWORD": "vb-Pw-0123456789"}),
+		testPool, testSegment, "manager", "manager,owner,staff", "invite_only", "manager,owner")
+	if r.err != nil {
+		t.Fatalf("seed failed: %v\n%s", r.err, r.output)
+	}
+	groups := r.read(t, "groups")
+	for _, want := range []string{"ada@example.com manager\n", "ada@example.com owner\n"} {
+		if strings.Count(groups, want) != 1 {
+			t.Errorf("want one %q line, got %q", want, groups)
+		}
+	}
+	if strings.Contains(groups, "ada@example.com staff") || strings.Contains(groups, "verifier-b@albitor-verify.invalid owner") {
+		t.Errorf("a group outside the list was joined, or a fixture joined a user-admin group: %q", groups)
+	}
+}
+
 // An owner who already exists keeps the password they chose: no create succeeds, no password is set.
 func TestSeedPlatformAccountsNeverTouchesAnExistingOwner(t *testing.T) {
 	r := runScript(t, "seed-platform-accounts.sh", withOwner(map[string]string{"users": "ada@example.com\n"}),
@@ -598,6 +617,7 @@ func TestSeedPlatformAccountsPutsVerifierBInTheLowestNonManageRole(t *testing.T)
 		{"last non-admin", "admin,reviewer,viewer", "", "verifier-b@albitor-verify.invalid viewer"},
 		{"user-admin group skipped", "admin,reviewer,staff", "staff", "verifier-b@albitor-verify.invalid reviewer"},
 		{"admin listed last", "reviewer,admin", "", "verifier-b@albitor-verify.invalid reviewer"},
+		{"several user-admin groups skipped", "admin,reviewer,staff,owner", "staff,owner", "verifier-b@albitor-verify.invalid reviewer"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -609,8 +629,10 @@ func TestSeedPlatformAccountsPutsVerifierBInTheLowestNonManageRole(t *testing.T)
 			if strings.Contains(groups, "verifier-b@albitor-verify.invalid admin") {
 				t.Errorf("verifier-b joined the admin group: %q", groups)
 			}
-			if strings.Contains(groups, "verifier-b@albitor-verify.invalid "+tc.userAdmin) && tc.userAdmin != "" {
-				t.Errorf("verifier-b joined the user-admin group: %q", groups)
+			for _, g := range strings.Split(tc.userAdmin, ",") {
+				if g != "" && strings.Contains(groups, "verifier-b@albitor-verify.invalid "+g+"\n") {
+					t.Errorf("verifier-b joined the user-admin group %s: %q", g, groups)
+				}
 			}
 		})
 	}

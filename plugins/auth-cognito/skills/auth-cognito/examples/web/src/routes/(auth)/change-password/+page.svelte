@@ -4,7 +4,7 @@
 <script lang="ts">
 	import { tick } from 'svelte';
 	import { onMount } from 'svelte';
-	import { changePassword, getUserAdminGroup } from '../../../lib/auth/client';
+	import { canManagePeople as isUserAdmin, changePassword, getUserAdminGroups } from '../../../lib/auth/client';
 	import { getSession } from '../../../lib/auth/session';
 	import { Button, Field } from '../../../lib/kit';
 
@@ -15,12 +15,11 @@
 	let done = $state(false);
 	let busy = $state(false);
 	let alertBox: HTMLElement | undefined = $state();
-	// People is offered only to the members of the user-admin group (the nav is static, so the link
+	// People is offered only to the members of any user-admin group (the nav is static, so the link
 	// lives here, on the account screen).
 	let canManagePeople = $state(false);
 	onMount(async () => {
-		const group = await getUserAdminGroup();
-		canManagePeople = group !== '' && ((await getSession())?.groups ?? []).includes(group);
+		canManagePeople = isUserAdmin(await getUserAdminGroups(), (await getSession())?.groups ?? []);
 	});
 
 	// The button is disabled while busy, which drops focus to <body>; a failure takes it back, on the alert.

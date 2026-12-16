@@ -104,10 +104,12 @@ resource "aws_cognito_user_pool_client" "this" {
   }
 }
 
-# invite_only: the group that may use the People screen. It is separate from admin_group, which is
-# an app role, so who administers people is never an accident of how the app names its roles.
+# invite_only, with no services.auth.user_admin_groups: the module's own group for the People
+# screen, so an app that names none still has someone able to administer people (the owner). With
+# user_admin_groups set, people administration is a permission those declared groups hold and no
+# further group is made. Cognito groups carry no role_arn here, so none confers an AWS privilege.
 resource "aws_cognito_user_group" "user_admin" {
-  count = var.sign_up == "invite_only" ? 1 : 0
+  count = local.own_user_admin_group ? 1 : 0
 
   name         = var.user_admin_group
   user_pool_id = aws_cognito_user_pool.this.id

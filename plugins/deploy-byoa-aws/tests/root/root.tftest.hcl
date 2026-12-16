@@ -628,3 +628,31 @@ run "no_pool_means_no_people_requests" {
     error_message = "an app with no sign-in has nobody to invite"
   }
 }
+
+run "user_admin_groups_reach_the_pool_the_output_and_the_user_requests_function" {
+  command = plan
+  variables {
+    manifest_path = "fixtures/auth-user-admin-groups.yaml"
+  }
+
+  assert {
+    condition     = output.auth_user_admin_groups == "admin,reviewer" && module.auth[0].env.AUTH_USER_ADMIN_GROUPS == "admin,reviewer"
+    error_message = "services.auth.user_admin_groups is what the seed and the function are handed"
+  }
+  assert {
+    condition     = length(module.auth[0].user_admin_groups) == 2
+    error_message = "no group beyond the declared ones is made"
+  }
+}
+
+run "no_user_admin_groups_falls_back_to_the_modules_own_group" {
+  command = plan
+  variables {
+    manifest_path = "fixtures/auth-minimal.yaml"
+  }
+
+  assert {
+    condition     = output.auth_user_admin_groups == "user-admins"
+    error_message = "an app that names none keeps the module's own people-admin group"
+  }
+}

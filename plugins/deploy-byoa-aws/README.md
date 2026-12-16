@@ -148,13 +148,17 @@ separate output and a separate, additive key on the receipt; `seed_status` keeps
 `verifier-b@albitor-verify.invalid` is a second verifier (`ALBITOR_VERIFIER_B_ACCOUNT_PASSWORD`,
 permanent password) for cross-account and other-role isolation checks; its absence is a warning
 only. It is never an admin: it joins the lowest declared non-manage role (the last of `groups` that
-is neither the admin nor the user-admin group), or no group when the app declares none, and claims
-no role in `seeded_roles`. The demo, verifier and verifier-b accounts never join the user-admin
-group.
+is neither the admin nor a user-admin group), or no group when the app declares none, and claims
+no role in `seeded_roles`. The demo, verifier and verifier-b accounts never join a user-admin
+group of their own.
 
-**People administration.** When `sign_up` is `invite_only` the `auth` module creates the user-admin
-group (`user_admin_group`, default `user-admins`; the function is handed it as
-`AUTH_USER_ADMIN_GROUP`, and the People screen is for its members). The root passes the `api` module
+**People administration.** When `sign_up` is `invite_only`, people administration is a permission
+any declared group can hold: `services.auth.user_admin_groups` (each one of `groups`; the compose
+step defaults it to the role that manages people). The function is handed them comma-separated as
+`AUTH_USER_ADMIN_GROUPS` (and the first as `AUTH_USER_ADMIN_GROUP`, for an app deployed before the
+list), the People screen is for members of any, and the seed puts the owner in each. Cognito groups
+here carry no role ARN, so none confers an AWS privilege. With none declared the `auth` module makes
+its own group (`user_admin_group`, default `user-admins`) and that is the one. The root passes the `api` module
 `user_admin_enabled` and the pool ARN, and the module attaches one inline policy to the function's
 role: `cognito-idp:AdminCreateUser`, `AdminSetUserPassword`, `AdminDisableUser`, `AdminEnableUser`,
 `ListUsers`, `AdminAddUserToGroup`, `AdminListGroupsForUser` and `AdminGetUser`, on that one pool
