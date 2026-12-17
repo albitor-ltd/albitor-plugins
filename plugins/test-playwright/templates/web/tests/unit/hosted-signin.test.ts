@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
 	appHostCookieNames,
+	appHostCookieValues,
 	declaresPublicPosture,
 	declaresServicesAuth,
 	hasAppHostCookie,
@@ -130,6 +131,18 @@ describe("new cookies", () => {
 		const before = appHostCookieNames([state], host);
 		assert.equal(hasNewAppHostCookie([state], host, before), false);
 		assert.equal(hasNewAppHostCookie([state, session], host, before), true);
+	});
+	it("counts a session cookie whose value changed since before", () => {
+		const before = appHostCookieValues([{ name: "__Host-session", value: "A", domain: "app.test" }], ["app.test"]);
+		const after = (value: string) => [{ name: "__Host-session", value, domain: "app.test" }];
+		const ok = sessionCookiePredicate(undefined);
+		assert.equal(hasNewAppHostCookie(after("B"), ["app.test"], before, ok), true);
+		assert.equal(hasNewAppHostCookie(after("A"), ["app.test"], before, ok), false);
+	});
+	it("still ignores a changed transient cookie by the session predicate", () => {
+		const before = appHostCookieValues([{ name: "__Host-auth_state", value: "A", domain: "app.test" }], ["app.test"]);
+		const after = [{ name: "__Host-auth_state", value: "B", domain: "app.test" }];
+		assert.equal(hasNewAppHostCookie(after, ["app.test"], before, sessionCookiePredicate(undefined)), false);
 	});
 	it("does not count a new cookie on a foreign host", () => {
 		assert.equal(hasNewAppHostCookie([{ name: "XSRF-TOKEN", domain: "cognito.test" }], host, new Set()), false);

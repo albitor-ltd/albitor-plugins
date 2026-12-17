@@ -8,6 +8,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ### Changed
 
+- `test-playwright` `0.15.4` (Refs albitor-ltd/albitor#5868; tag follows the merge). The browser
+  sign-in counts a session cookie whose value changed as the new session: a context that already
+  held the app's `__Host-session` (an unqualified `browser.newContext()` inherits the project's
+  signed-in state) used to fail a successful re-sign-in with "callback set no session". The error now
+  lists the app-host cookie names seen before and after (never values), and the skill says a context
+  for `signInAs` starts from `EMPTY_STORAGE_STATE`. The skill's journey rules now match the
+  platform's spec rules: find elements by role, label or text (never a test id), start on a first
+  screen by URL then click through, `page.goto` only for sign-in, return, emailed-link and refusal
+  steps, and no ad-hoc API call as another principal that a later step depends on.
 - `deploy-byoa-aws` `0.16.0` and `auth-cognito` `0.14.0` (Refs albitor-ltd/albitor#5868; tags follow
   the merge). People administration is a permission any declared group can hold, not one fixed
   `user-admins` group: the `auth` module takes `user_admin_groups` (each one of `groups`;

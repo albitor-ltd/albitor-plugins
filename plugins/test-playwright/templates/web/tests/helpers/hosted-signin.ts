@@ -52,19 +52,30 @@ export function appHostCookieNames(cookies: { name: string; domain?: string }[],
 	return new Set(cookies.filter((c) => hostnames.some((h) => hasAppHostCookie([c], h))).map((c) => c.name));
 }
 
+/** Name=value of the cookies in a storage state that belong to any of the given hosts. */
+export function appHostCookieValues(cookies: { name: string; value?: string; domain?: string }[], hostnames: string[]): Map<string, string> {
+	return new Map(
+		cookies.filter((c) => hostnames.some((h) => hasAppHostCookie([c], h))).map((c) => [c.name, c.value ?? ""] as [string, string]),
+	);
+}
+
 /**
- * Whether sign-in left a NEW cookie on the app: one for the app's host whose name was not among
- * `before`, the names present just before the credentials were submitted. The app's login route
- * sets transient state cookies before redirecting out, and a failed callback leaves them, so
- * "some cookie for the app" proves nothing; the session cookie is new.
+ * Whether sign-in left a NEW cookie on the app: one for the app's host that was not among `before`
+ * (the cookies present just before the credentials were submitted). The app's login route sets
+ * transient state cookies before redirecting out, and a failed callback leaves them, so "some
+ * cookie for the app" proves nothing; the session cookie is new. `before` as a Map of name to value
+ * also counts a cookie whose VALUE changed: a context that already held the app's session cookie
+ * and signed in again gets the same name with a new value. A Set of names counts by name alone.
  */
 export function hasNewAppHostCookie(
-	cookies: { name: string; domain?: string }[],
+	cookies: { name: string; value?: string; domain?: string }[],
 	hostnames: string[],
-	before: ReadonlySet<string>,
+	before: ReadonlySet<string> | ReadonlyMap<string, string>,
 	isSession: (name: string) => boolean = () => true,
 ): boolean {
-	return cookies.some((c) => !before.has(c.name) && isSession(c.name) && hostnames.some((h) => hasAppHostCookie([c], h)));
+	const isNew = (c: { name: string; value?: string }) =>
+		before instanceof Map ? before.get(c.name) !== (c.value ?? "") : !(before as ReadonlySet<string>).has(c.name);
+	return cookies.some((c) => isSession(c.name) && isNew(c) && hostnames.some((h) => hasAppHostCookie([c], h)));
 }
 
 /**

@@ -29,7 +29,7 @@ test("browse the claims", async ({ page, fixtureScope }) => {
   });
   await journeyStep(page, "open the claims queue", async () => {
     await page.goto("/claims");
-    await expect(page.getByTestId("claims-list")).toContainText(claim.id);
+    await expect(page.getByRole("list", { name: "Claims" })).toContainText(claim.id);
   }, { a11y: true });
 });
 ```
@@ -44,8 +44,17 @@ test("browse the claims", async ({ page, fixtureScope }) => {
 - **One `journeyStep` per screen**, in the order a person reaches them, named for what the person is
   doing. Assert what the person must see. Pass `{ a11y: true }` to audit the screen for WCAG 2.2 A
   and AA (see the `wcag-22-aa` skill).
-- **Find elements by stable test ids** (`getByTestId`), role or label. Never by CSS class, layout or
-  position.
+- **Find elements by role and accessible name, or by label or visible text** (`getByRole`,
+  `getByLabel`, `getByText`), the auth screens' included. Never by test id (`getByTestId`,
+  `data-testid`), CSS class, layout or position: the platform's spec lint rejects a test id.
+- **Reach each screen the way a person does.** A test may start on its own first screen by URL,
+  including a record page after a fixture create. After that, reach each screen by clicking a
+  visible link or button on the previous one. `page.goto` is otherwise only for a sign-in or return
+  step, an emailed-link step, and a refusal check of a route the actor must not reach.
+- **Do setup as the signed-in person the journey is about, or in a declared fixture helper.** A
+  record a declared fixture creates is fine even when another user sees it. Never make an ad-hoc
+  API call as another principal whose side effect (a lookup entry, a role, a record another user
+  sees) a later step depends on: that is a journey step, done through the screens.
 - **A spec asserts exactly one outcome. No either-branch assertions.** Never branch on what an
   external supplier or any other uncontrolled answer returns (`if (found) {...} else {...}`, a
   try/catch that passes either way, a locator waiting for one of two results): the test is green
@@ -126,10 +135,10 @@ walked as the demo identity. Five facts, each the cause of a spec revised or a b
   saved and the page shows content the pull brings, then take the baseline.
 
   ```ts
-  await page.goto("/claims");
-  await expect.poll(async () => page.getByTestId("claim-row").count(), { timeout: 10_000 })
+  await page.getByRole("link", { name: "Claims" }).click();
+  await expect.poll(async () => page.getByRole("row").count(), { timeout: 10_000 })
     .toBeGreaterThan(0);                       // the pull has landed
-  const baseline = await page.getByTestId("claim-row").count();   // only now read the baseline
+  const baseline = await page.getByRole("row").count();   // only now read the baseline
   ```
 - **The demo account is shared and persistent**, across every spec and every walk of the preview.
   Its lists already hold other records. Never assert an absolute count, "the list is empty" or "the
@@ -254,7 +263,10 @@ fails with no error to explain it.
   Each role's account holds that group and no other. Locally it is an `api-go` local-issuer identity
   (`role-<group>`); deployed it is the deploy's seeded `<group>@albitor-role.invalid` signed in through
   the plugin's own sign-in. Use a signed-out context for it (`test.use({ storageState:
-  EMPTY_STORAGE_STATE })`), not the journey fixture's `alice`. `roles.spec.ts` already proves every
+  EMPTY_STORAGE_STATE })`; a `browser.newContext()` inherits the project's signed-in state, so pass
+  `storageState: EMPTY_STORAGE_STATE` there too), not the journey fixture's `alice`. A hosted
+  sign-in that finds a session cookie already held counts a changed value as the new session, but a
+  signed-out context is still the rule. `roles.spec.ts` already proves every
   declared role signs in and holds only its own group.
 - In a local run the journey fixture signs the browser in as the fixed `alice` identity from the local
   issuer, and `appAuthHeaders` carries the same bearer on direct `request` calls.

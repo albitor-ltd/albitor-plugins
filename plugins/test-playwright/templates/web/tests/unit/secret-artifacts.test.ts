@@ -422,7 +422,7 @@ describe("the hosted sign-in", () => {
 		// (the state cookie), and the meta refresh lands on "/", yet no session was set.
 		const { code, log, state } = await attempt("nocookie");
 		assert.notEqual(code, 0, log);
-		assert.match(log, /no new cookie for the app's host/);
+		assert.match(log, /no new or changed cookie for the app's host/);
 		assert.equal(state, false);
 	});
 

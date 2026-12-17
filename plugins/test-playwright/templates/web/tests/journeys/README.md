@@ -37,14 +37,14 @@ body:
 import { skipIfGuessedInputUnanswered, supplierTestInputWithKind } from "../helpers/supplier-input";
 
 const input = supplierTestInputWithKind("mot-history", "AB12 CDE");
-await page.getByTestId("lookup-input").fill(input.input);
+await page.getByLabel("Registration").fill(input.input);
 const answered = page.waitForResponse((r) => r.url().includes("/api/lookup"));
-await page.getByTestId("lookup-submit").click();
+await page.getByRole("button", { name: "Look up" }).click();
 const response = await answered;
 const body = await response.json().catch(() => ({}));
-const result = page.getByTestId("lookup-result");
-const noRecord = page.getByTestId("lookup-no-record");
-const error = page.getByTestId("lookup-error");
+const result = page.getByRole("region", { name: "Result" });
+const noRecord = page.getByText("No record found");
+const error = page.getByRole("alert");
 await expect(result.or(noRecord).or(error)).toBeVisible(); // wait for the answer first
 skipIfGuessedInputUnanswered(test.skip, "mot-history", input, {
   status: response.status(),
