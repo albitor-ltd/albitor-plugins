@@ -280,7 +280,9 @@ fails with no error to explain it.
 - Only the one sign-up spec signs up, with the platform's mailbox helper (`helpers/mailbox.ts`:
   `walkMailboxAvailable`, `walkAccount`, `awaitVerification`). It starts signed out
   (`test.use({ storageState: EMPTY_STORAGE_STATE })`), signs up with `walkAccount()`'s address and
-  password exactly, and never deletes the account.
+  password exactly, and never deletes the account. After `awaitVerification()`: a `code` is typed
+  into the confirm screen, `open` is visited with `page.goto`, and `followed` or `confirmed` means
+  there is nothing to type, so go straight to sign in.
 - `auth.setup.ts` signs in by role and label (the kit's `SignInPage`): a field labelled "Email...", a field
   labelled "Password" and a button named "Sign in". A hosted sign-in (redirect to another host, Cognito managed login, branded from the app's look; the classic UI works too) is signed in there instead. An app
   with no sign-in (no password, no `services.auth`) runs signed out; one with a way in but no recognisable

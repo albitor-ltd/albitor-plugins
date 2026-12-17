@@ -145,9 +145,11 @@ describe("parseVerification", () => {
 		assert.deepEqual(parseVerification('{"code":"123456","open":"/x"}', 1), { code: "123456" });
 		assert.deepEqual(parseVerification('{"followed":true}', 1), { followed: true });
 		assert.deepEqual(parseVerification('{"open":"/confirm?t=1"}', 1), { open: "/confirm?t=1" });
+		assert.deepEqual(parseVerification('{"confirmed":true}', 1), { confirmed: true });
 	});
 	it("throws on an answer with nothing usable, or an open path on another host", () => {
 		assert.throws(() => parseVerification("{}", 2), /email 2/);
+		assert.throws(() => parseVerification('{"confirmed":false}', 2), /email 2/);
 		assert.throws(() => parseVerification('{"open":"//evil.example"}', 3), /email 3/);
 		assert.throws(() => parseVerification("not json", 4), /email 4/);
 	});

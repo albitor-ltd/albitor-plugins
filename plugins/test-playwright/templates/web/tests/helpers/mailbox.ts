@@ -15,7 +15,7 @@ export type { WalkVerification };
 // email address of its own, reads the confirmation email for the spec, and
 // deletes the account afterwards. The spec never sees the email itself, only
 // the code to type (or the fact that the platform followed the email's
-// confirmation link on the spec's behalf).
+// confirmation link, or confirmed the account directly, on the spec's behalf).
 //
 // THE CONTRACT IS FILES, in a private directory named by
 // ALBITOR_JOURNEY_MAILBOX, and these names are restated in the platform's
@@ -23,7 +23,7 @@ export type { WalkVerification };
 //
 //   account.json             written by the platform: { address, password, reset_password }
 //   awaiting-<n>             written here, once the app has been asked to send email n
-//   verification-<n>.json    written by the platform: { code }, { followed } or { open }
+//   verification-<n>.json    written by the platform: { code }, { followed }, { open } or { confirmed }
 //
 // OUTSIDE A WALK THERE IS NO MAILBOX. walkMailboxAvailable() is false on an
 // ordinary local or CI run; the sign-up spec skips itself there:
@@ -70,8 +70,9 @@ export function walkAccount(): WalkAccount {
 }
 
 // awaitVerification asks the platform for the next email sent to the walk's
-// address and waits for what it found: a code to type, or that it followed the
-// confirmation link. Call it AFTER the step that makes the app send the email.
+// address and waits for what it found: a code to type, that it followed the
+// confirmation link, or that it confirmed the account directly ({ confirmed: true }:
+// no code to type, go on to sign in). Call it AFTER the step that makes the app send the email.
 // It throws when no usable email arrived, which fails the step that needed it.
 //
 // The email's number is read off the directory, not a counter in this process,
