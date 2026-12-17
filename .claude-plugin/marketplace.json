@@ -200,8 +200,8 @@
         "source": "git-subdir",
         "url": "albitor-ltd/albitor-plugins",
         "path": "plugins/test-playwright",
-        "ref": "test-playwright/v0.15.3",
-        "sha": "a276f60d81ffdd691adb23ae7957abe4c33d58b9"
+        "ref": "test-playwright/v0.15.4",
+        "sha": "22de3f1814b6dfaeb05937b0207c3ba1567f40aa"
       },
       "description": "The test-harness plugin: a Playwright journey harness with a watched browser context, one sign-in for the suite and local test identities, fixtures that clean up after themselves, an axe WCAG 2.2 A/AA audit, and a read-only CI workflow.",
       "category": "development",
