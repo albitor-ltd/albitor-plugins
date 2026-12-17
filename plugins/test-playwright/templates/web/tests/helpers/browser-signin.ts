@@ -4,7 +4,7 @@
 import type { Locator, Page } from "@playwright/test";
 import { leftSignInRoute } from "./credentials";
 import {
-  appHostCookieNames,
+  appHostCookieValues,
   hasNewAppHostCookie,
   isAuthPlumbing,
   isForeignHost,
@@ -278,7 +278,7 @@ export async function browserSignIn(
   if (landing === "in-app") {
     appHosts.push(new URL(page.url()).hostname);
   }
-  const cookiesBefore = appHostCookieNames(await page.context().cookies(), appHosts);
+  const cookiesBefore = appHostCookieValues(await page.context().cookies(), appHosts);
 
   if (landing === "hosted") {
     await signInHosted(page, base, username, password, signInURL);
@@ -318,8 +318,9 @@ export async function browserSignIn(
         landing === "hosted" ? sessionCookiePredicate(process.env.SESSION_COOKIE_PATTERN) : undefined,
       )) {
       throw new NoSessionError(
-        "the sign-in returned to the app but the callback set no session: no new cookie for the app's host " +
-          "(cookies set on the identity provider's host, and ones that were there before the submit, do not count)",
+        "the sign-in returned to the app but the callback set no session: no new or changed cookie for the app's host " +
+          "(cookies set on the identity provider's host, and ones that were there before the submit with the same value, do not count). " +
+          `App-host cookies before: [${[...cookiesBefore.keys()].join(", ")}]; after: [${[...appHostCookieValues(state.cookies, appHosts).keys()].join(", ")}]`,
       );
     }
   }
