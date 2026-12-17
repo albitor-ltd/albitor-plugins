@@ -17,6 +17,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   platform's spec rules: find elements by role, label or text (never a test id), start on a first
   screen by URL then click through, `page.goto` only for sign-in, return, emailed-link and refusal
   steps, and no ad-hoc API call as another principal that a later step depends on.
+- `kit-gds` `0.14.1` (Refs albitor-ltd/albitor#5868 item H7a; tag follows the merge). The kit
+  declares where its brand colour lives (`contributes.brandColour`: `govuk.scss` and the token
+  `$govuk-brand-colour:`), and the platform sets that value to the app's chosen primary colour at
+  every compose, off GOV.UK only, so a GDS app off GOV.UK no longer ships the kit's default
+  `#1d70b8`. The README and skill no longer describe a "brand-colour check" that did not exist.
+  Land albitor-ltd/albitor's matching PR and deploy it first: an older platform refuses the unknown
+  `brandColour` key. Do not pin this version in the catalogue before then.
 - `deploy-byoa-aws` `0.16.0` and `auth-cognito` `0.14.0` (Refs albitor-ltd/albitor#5868; tags follow
   the merge). People administration is a permission any declared group can hold, not one fixed
   `user-admins` group: the `auth` module takes `user_admin_groups` (each one of `groups`;

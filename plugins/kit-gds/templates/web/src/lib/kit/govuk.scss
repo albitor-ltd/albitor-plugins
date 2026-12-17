@@ -12,8 +12,10 @@
 // ===== BRAND COLOUR: the one token an app off GOV.UK sets =====================================
 // This is `$govuk-brand-colour`. In GOV.UK Frontend 6 that variable is deprecated and cannot be
 // configured, so the value is set where Frontend reads it: the `brand` functional colour below.
-//   - On GOV.UK (a service.gov.uk or gov.uk domain): leave it at #1d70b8, the GOV.UK brand colour.
-//   - Off GOV.UK: set it to the app's own brand colour, here and nowhere else. The header band, and
+// The platform sets this value (the plugin declares the token to it), so keep the line below as
+// `$govuk-brand-colour: #rrggbb;` and do not edit the colour by hand.
+//   - On GOV.UK (a service.gov.uk or gov.uk domain): it stays #1d70b8, the GOV.UK brand colour.
+//   - Off GOV.UK: it is the app's own brand colour, here and nowhere else. The header band, and
 //     anything else Frontend paints with `--govuk-brand-colour`, follow it. The header text is
 //     chosen below (white or near-black) so that it keeps WCAG AA contrast on whatever you set;
 //     contrast.test.ts checks the pair.

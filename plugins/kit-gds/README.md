@@ -82,17 +82,26 @@ a page without JS is the plain one. `rootclasses.test.ts` (seeded once) covers i
 
 ## Brand colour
 
-The one token an app sets, in `govuk.scss` (`$govuk-brand-colour`, marked at the top of the file):
+The one token the app's colour lives in, in `govuk.scss` (`$govuk-brand-colour`, marked at the top
+of the file). The plugin declares it to the platform (`contributes.brandColour`: that file and the
+token `$govuk-brand-colour:`), and the platform sets it, so nobody edits it by hand:
 
-- **On GOV.UK** (a `service.gov.uk` or `gov.uk` domain): leave it at `#1d70b8`.
-- **Off GOV.UK**: set it to the app's own brand colour, and change nothing else. The header band
-  follows it (`--govuk-brand-colour`). The header text is picked in the same file, white or
-  near-black, to keep 4.5:1 on whatever you set, and `contrast.test.ts` checks that pair from the
-  compiled stylesheet.
+- **On GOV.UK** (a `service.gov.uk` or `gov.uk` domain): the platform leaves it at `#1d70b8`, the
+  GOV.UK brand colour, and never sets it.
+- **Off GOV.UK**: at every compose the platform sets the value to the app's chosen primary colour
+  (the person's pick under any colour lock), on the line that starts with the token and nowhere
+  else. If the app has picked no colour, the file keeps `#1d70b8`. The header band follows it
+  (`--govuk-brand-colour`). The header text is picked in the same file, white or near-black, to
+  keep 4.5:1 on whatever is set, and `contrast.test.ts` checks that pair from the compiled
+  stylesheet.
+
+Keep the token on its own line, written as `$govuk-brand-colour: #rrggbb;`: the platform finds it
+by that start, and leaves a file it cannot find the line in as it is.
 
 In Frontend 6 `$govuk-brand-colour` is a deprecated alias that cannot be configured, so the file
-sets it where Frontend reads it, the `brand` entry of `$govuk-functional-colours`. This is what the
-platform's brand-colour check looks for: unchanged on GOV.UK, set off it.
+sets it where Frontend reads it, the `brand` entry of `$govuk-functional-colours`. There is no
+separate brand-colour check: the platform's write is the mechanism, and `contrast.test.ts` is the
+check on the result.
 
 ## Not themeable
 
