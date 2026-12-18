@@ -8,6 +8,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ### Changed
 
+- `test-playwright` `0.16.1` (Refs albitor-ltd/albitor#5899; tag follows the merge). A journey step
+  judges a screen's `<title>` only once its navigation has settled: the load state, then a poll of
+  up to four seconds until the title is non-empty and not the browser's own "Loading <url>". A step
+  that hands off to sign-in no longer fails with "the page has no <title>" or "is 87 characters"
+  while the app's `/sign-in` page is still redirecting to the identity provider; a page that leaves
+  the app's origin while settling is skipped, as before.
 - `test-playwright` `0.16.0` (Refs albitor-ltd/albitor#5883; tag follows the merge). The walk
   mailbox contract gains a fourth answer, `{"confirmed": true}`: the platform confirmed the walk's
   account directly, so there is no code to type and the sign-up spec goes on to sign in.

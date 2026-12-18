@@ -6,7 +6,7 @@ import { test as base, type BrowserContext, type Page } from "@playwright/test";
 import { expectNoA11yViolations, type A11yOptions } from "./a11y";
 import { FIXTURE_SCOPE_HEADER } from "./fixture-scope";
 import { attachAuth, authHeader, localIssuerRunning, signInAs } from "./local-auth";
-import { onApp, titleProblem } from "./screen-rules";
+import { onApp, settledTitle, titleProblem } from "./screen-rules";
 import { pageSourceTextProblem } from "./source-text";
 import { budgetApiReads, budgetProblem, budgetStatsOf, type ScreenBudget } from "./throttle";
 
@@ -397,13 +397,7 @@ function brokenScreen(found: string[]): Error {
 async function judgeScreen(page: Page, problems: string[], origin: string): Promise<void> {
   const found = problems.splice(0, problems.length);
   if (onApp(page.url(), origin)) {
-    let title: string | undefined;
-    try {
-      title = await page.title();
-    } catch {
-      // The page is mid-navigation and has no document to ask. The next step
-      // judges whatever it lands on.
-    }
+    const title = await settledTitle(page, origin);
     const problem = title === undefined ? "" : titleProblem(title);
     if (problem) {
       found.push(problem);

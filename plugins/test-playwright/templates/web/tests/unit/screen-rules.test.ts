@@ -1,7 +1,7 @@
 // Starting point (test-playwright). Run with `npm run unit` from web/tests.
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { authFor, CODE_CONTEXT_SELECTOR, onApp, safeOpenPath, sourceTextProblem, titleProblem } from "../helpers/screen-rules.ts";
+import { authFor, CODE_CONTEXT_SELECTOR, onApp, safeOpenPath, sourceTextProblem, settledTitle, titleProblem, type TitlePage } from "../helpers/screen-rules.ts";
 
 describe("titleProblem", () => {
 	it("accepts a short name", () => {
@@ -106,5 +106,72 @@ describe("sourceTextProblem", () => {
 			assert.ok(CODE_CONTEXT_SELECTOR.split(", ").some((s) => s.startsWith(el)), el);
 		}
 		assert.match(CODE_CONTEXT_SELECTOR, /contenteditable\]:not\(\[contenteditable=false\]\)/);
+	});
+});
+
+// A scripted page: each wait moves it on to the next {url, title} it reports.
+function scripted(states: { url: string; title: string | Error }[]): TitlePage & { polls: number } {
+	let i = 0;
+	const page = {
+		polls: 0,
+		url: () => states[Math.min(i, states.length - 1)].url,
+		title: async () => {
+			const t = states[Math.min(i, states.length - 1)].title;
+			if (t instanceof Error) throw t;
+			return t;
+		},
+		waitForLoadState: async () => {},
+		waitForTimeout: async () => {
+			page.polls++;
+			i++;
+		},
+	};
+	return page;
+}
+
+describe("settledTitle", () => {
+	const app = "https://app.example";
+	const loading = "Loading https://app.example/api/auth/login?next=%2Fbookings";
+
+	it("returns a settled title at once", async () => {
+		const page = scripted([{ url: `${app}/`, title: "Bookings" }]);
+		assert.equal(await settledTitle(page, app), "Bookings");
+		assert.equal(page.polls, 0);
+	});
+	it("waits out a pending navigation's Loading placeholder", async () => {
+		const page = scripted([
+			{ url: `${app}/sign-in`, title: loading },
+			{ url: `${app}/sign-in`, title: loading },
+			{ url: `${app}/sign-in`, title: "Sign in" },
+		]);
+		assert.equal(await settledTitle(page, app), "Sign in");
+		assert.equal(page.polls, 2);
+	});
+	it("waits out an SPA shell's empty title before hydration", async () => {
+		const page = scripted([
+			{ url: `${app}/`, title: "" },
+			{ url: `${app}/`, title: "  " },
+			{ url: `${app}/`, title: "Home" },
+		]);
+		assert.equal(await settledTitle(page, app), "Home");
+	});
+	it("skips the screen when the pending navigation leaves the app's origin", async () => {
+		const page = scripted([
+			{ url: `${app}/sign-in`, title: loading },
+			{ url: "https://idp.example/login", title: "Sign in - Cognito" },
+		]);
+		assert.equal(await settledTitle(page, app), undefined);
+	});
+	it("never judges a Loading title that does not clear", async () => {
+		const page = scripted([{ url: `${app}/sign-in`, title: loading }]);
+		assert.equal(await settledTitle(page, app), undefined);
+	});
+	it("still reports a title that stays empty on the app", async () => {
+		const page = scripted([{ url: `${app}/`, title: "" }]);
+		assert.equal(await settledTitle(page, app), "");
+	});
+	it("returns undefined when the page has no document to ask", async () => {
+		const page = scripted([{ url: `${app}/`, title: new Error("Execution context was destroyed") }]);
+		assert.equal(await settledTitle(page, app), undefined);
 	});
 });
