@@ -8,6 +8,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ### Changed
 
+- `test-playwright` `0.16.0` (Refs albitor-ltd/albitor#5883; tag follows the merge). The walk
+  mailbox contract gains a fourth answer, `{"confirmed": true}`: the platform confirmed the walk's
+  account directly, so there is no code to type and the sign-up spec goes on to sign in.
 - `test-playwright` `0.15.4` (Refs albitor-ltd/albitor#5868; tag follows the merge). The browser
   sign-in counts a session cookie whose value changed as the new session: a context that already
   held the app's `__Host-session` (an unqualified `browser.newContext()` inherits the project's
