@@ -37,7 +37,7 @@ test("browse the claims", async ({ page, fixtureScope }) => {
 - **Import `test` and `expect` from `helpers/journey` or `helpers/seed`**, never from
   `@playwright/test`. Every page in that context is watched from before its first navigation: a
   script the Content-Security-Policy blocks, an uncaught exception, a `<title>` that is not a short
-  name, or developer source text on the screen (a visible line starting `//` or `/*`, or containing
+  name (judged once the navigation has settled, so a sign-in hand-off is not read as a missing title), or developer source text on the screen (a visible line starting `//` or `/*`, or containing
   `<!--`, outside `<pre>`, `<code>`, a textarea, an input or an editable region) fails the step; user content that legitimately shows code in a plain
   element takes `data-allow-source-text` on its container to be skipped. Only a sign-in or signed-out spec imports `@playwright/test`, to control its own
   identity.

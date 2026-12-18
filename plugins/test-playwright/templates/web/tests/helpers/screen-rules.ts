@@ -80,6 +80,55 @@ export function onApp(url: string, origin: string): boolean {
 	return origin === "" || parsed.origin === origin;
 }
 
+// The slice of a Playwright Page that settledTitle needs, so it can be tested without a browser.
+export type TitlePage = {
+	url(): string;
+	title(): Promise<string>;
+	waitForLoadState(state: "load", options: { timeout: number }): Promise<unknown>;
+	waitForTimeout(ms: number): Promise<unknown>;
+};
+
+export const SETTLE_POLL_MS = 250;
+export const SETTLE_POLLS = 16; // 4 seconds in all
+
+// settledTitle is the page's title once its navigation has settled, or undefined when there is
+// nothing fair to judge: the page is not the app's (a redirect took it to the identity provider)
+// or has no document to ask, or it never stopped showing the browser's own "Loading <url>".
+//
+// A step that hands off to sign-in runs while the app's /sign-in page does location.replace(...)
+// and the identity provider answers 302. While that navigation is pending page.url() is still the
+// app's, but Chromium titles the page "Loading https://..." (87 characters), and an SPA shell has
+// an empty title until it hydrates. Neither is the app's title and no user ever waits on either.
+// So wait for the load, then poll briefly until the title is non-empty and not a "Loading "
+// placeholder, re-checking each time that the page is still the app's. A title still empty when
+// the poll runs out is the app's own and is returned for titleProblem to refuse.
+export async function settledTitle(page: TitlePage, origin: string): Promise<string | undefined> {
+	await page.waitForLoadState("load", { timeout: 5000 }).catch(() => {});
+	let title = "";
+	for (let poll = 0; poll <= SETTLE_POLLS; poll++) {
+		if (!onApp(page.url(), origin)) {
+			return undefined;
+		}
+		try {
+			title = await page.title();
+		} catch {
+			// Mid-navigation, no document to ask. The next step judges whatever it lands on.
+			return undefined;
+		}
+		const trimmed = title.trim();
+		if (trimmed !== "" && !/^Loading\s/.test(trimmed)) {
+			return title;
+		}
+		if (poll < SETTLE_POLLS) {
+			await page.waitForTimeout(SETTLE_POLL_MS);
+		}
+	}
+	if (!onApp(page.url(), origin) || /^Loading\s/.test(title.trim())) {
+		return undefined;
+	}
+	return title;
+}
+
 // safeOpenPath returns a path the platform's mailbox handed over only when it is a path on this
 // app's own origin: never one a browser would read as another host. Anything else is undefined.
 export function safeOpenPath(value: unknown): string | undefined {
