@@ -55,11 +55,24 @@ res, err := mail.Send(ctx, "order-receipt", order.Email, email.Vars{
 }, email.ForEvent("order-1042-receipt"))
 ```
 
-- **The values are the template's placeholders, exactly.** The Emails step lists each template's
-  variables and their types (`text`, `number`, `link`); a missing, extra or wrongly typed one is
-  `400 invalid_variable`. At most 12 values, each at most 500 characters. A `text` value is one line
-  with no URL; a `link` is `https` on the app's own host and nothing else. The constructors check
-  this before the call, so a mistake fails in a test.
+- **The values are the template's placeholders, exactly.** The platform writes each confirmed,
+  enabled template with its placeholder names and types (`text`, `number`, `link`) to
+  `email-templates.json` at compose, and refreshes it on a change build whenever the owner's picks
+  change: `{"templates":[{"id":"...","variables":[{"name":"...","type":"..."}]}]}`. Read it before
+  writing a send and use those names and types as they are: never rename, shorten or invent one,
+  because a missing, extra or wrongly typed value is `400 invalid_variable`. Never edit the file. At
+  most 12 values, each at most 500 characters. A `text` value is one line with no URL; a `link` is
+  `https` on the app's own host and nothing else. The constructors check the value rules before the
+  call, so a mistake fails in a test.
+- **Register the typed local stand-in.** Under `ALBITOR_LOCAL=1` the gateway client is a local
+  stand-in, and an email send needs one. In `main`, next to `email.New`, call
+  `email.RegisterLocal(gw, os.Getenv, "")` (it does nothing on a deployed client). It reads
+  `email-templates.json` (found by walking up from the working directory, or `EMAIL_TEMPLATES_FILE`)
+  on every send and answers as the gateway does: `404 unknown_template` for an id that is not
+  confirmed, `400 invalid_variable` for a missing, extra or wrongly typed value, otherwise a `sent`
+  disposition. Never replace it with a stand-in that accepts any variables: a send with a wrong name
+  would then pass every local walk and fail every send once deployed. A repository with no emails
+  file fails each local send loudly rather than passing it.
 - **Never write wording in the app.** There is no subject, body, sender, reply-to or link-host
   field, and the gateway refuses one (`400 bad_request`). To change what a mail says, the owner
   edits the template in the app's email settings.

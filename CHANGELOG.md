@@ -8,6 +8,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ### Changed
 
+- `deploy-hosted` `0.11.0` (Refs albitor-ltd/albitor#5922; tag follows the merge). The email
+  example gains a typed local stand-in, `email.RegisterLocal`: under `ALBITOR_LOCAL=1` it reads the
+  platform's `email-templates.json` (each confirmed template with its placeholder names and types)
+  and answers a send as the gateway does, `400 invalid_variable` for a missing, extra or wrongly
+  typed value and `404 unknown_template` for an unconfirmed id, so a guessed placeholder name fails a
+  local walk. `app-email` points the agent at the file instead of the Emails step it cannot see, and
+  `gateway-services` says an email stand-in must validate rather than accept anything.
 - `test-playwright` `0.16.1` (Refs albitor-ltd/albitor#5899; tag follows the merge). A journey step
   judges a screen's `<title>` only once its navigation has settled: the load state, then a poll of
   up to four seconds until the title is non-empty and not the browser's own "Loading <url>". A step
