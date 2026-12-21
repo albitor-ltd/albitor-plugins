@@ -100,6 +100,12 @@ that returns a job id, a `Get...` that returns a finished, parseable result (the
 an in-process stand-in, so a start can `Send` and the consumer runs for real). Keep each small and
 deterministic and make no network call. An operation with no stand-in answers `501
 no_local_stand_in` naming it (`gateway.CodeNoLocalStandIn`): add one rather than gating the route.
+The email service already has one: `email.RegisterLocal` (the `app-email` skill) validates a
+`SendTemplatedEmail` against the platform's `email-templates.json`, answering `400 invalid_variable`
+for a missing, extra or wrongly typed value and `404 unknown_template` for an unconfirmed id. Use it
+and never write an email stand-in that accepts any variables: the local walk would pass a send the
+real gateway refuses. A stand-in for any service that validates its request on the real gateway
+should check the same things from the platform's own data, not copy names into code.
 A queue-backed or gateway-backed service built without a local path is verified by nothing: the
 seed, the journeys and the verify step all stop at it.
 
