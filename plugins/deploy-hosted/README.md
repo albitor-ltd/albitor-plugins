@@ -68,10 +68,14 @@ email, templates: [ids]` sends the mail the owner confirmed in the Emails step t
 with the `email` example copied to `api/internal/email`:
 
 - `Send(ctx, template, to, vars, ForEvent(...))` names a declared template and supplies exactly its
-  values, typed (`Text`, `Number`, `Link`) and length-limited as the gateway holds them. There is no
+  values, typed (`Text`, `Number`, `Links.To`) and length-limited as the gateway holds them. There is no
   subject, body, sender or link-host field. A `suppressed` answer (opt-out, no consent, unconfirmed
   template, non-member) is a `Result`, not an error; refusals are classified (`Classify`) to skip or
   fault, and nothing is retried.
+- A link is built from the app's own address setting, `STACK_APP_ORIGIN` (`NewLinks(os.Getenv)`,
+  then `links.To("/path")`), never from a request header. Unset on a deployed function, the send
+  fails before the call; under `ALBITOR_LOCAL=1` a reserved origin stands in, and the typed local
+  stand-in refuses a link on any other host.
 - `Preferences` and `SetPreferences` wrap `GetEmailPreferences` and `SetEmailPreferences`; an opt-in
   is sent as the person's own act (`ConsentSource: user_action`).
 - `app/notifications.go` is the Notifications page's API over those, for the signed-in person's
