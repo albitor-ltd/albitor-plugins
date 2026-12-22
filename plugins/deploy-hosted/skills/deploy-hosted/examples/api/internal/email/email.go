@@ -102,8 +102,8 @@ func New(gw Caller, declared []string, log *slog.Logger) (*Sender, error) {
 	return &Sender{gw: gw, declared: slices.Clone(declared), log: log}, nil
 }
 
-// Var is one typed value of a template. Build it with Text, Number or Link, never by hand; a bad
-// value is held and reported by Send.
+// Var is one typed value of a template. Build it with Text, Number or Links.To, never by hand; a
+// bad value is held and reported by Send.
 type Var struct {
 	value string
 	err   error
@@ -125,7 +125,7 @@ func Text(s string) Var {
 	case utf8.RuneCountInString(s) > MaxVarRunes:
 		return Var{err: fmt.Errorf("text is over %d characters", MaxVarRunes)}
 	case strings.Contains(s, "://") || strings.Contains(strings.ToLower(s), "www."):
-		return Var{err: errors.New("text holds a link: use Link")}
+		return Var{err: errors.New("text holds a link: use Links.To")}
 	}
 	return Var{value: s}
 }
@@ -134,23 +134,6 @@ func Text(s string) Var {
 func Number(s string) Var {
 	if !numberPattern.MatchString(s) {
 		return Var{err: errors.New("number is not a non-negative integer or plain decimal")}
-	}
-	return Var{value: s}
-}
-
-// Link is an https link on the app's own host: origin is "https://<host>" and path starts with
-// "/". The gateway holds every link to the host the platform knows for the app and refuses any
-// other (400 invalid_variable), so a wrong origin fails here, not by reaching a stranger.
-func Link(origin, path string) Var {
-	if !strings.HasPrefix(origin, "https://") || strings.ContainsAny(origin[len("https://"):], "/?#@: ") {
-		return Var{err: errors.New("link origin must be https://<host>")}
-	}
-	if !strings.HasPrefix(path, "/") || strings.HasPrefix(path, "//") || strings.ContainsAny(path, " \r\n\t") {
-		return Var{err: errors.New("link path must start with a single /")}
-	}
-	s := origin + path
-	if utf8.RuneCountInString(s) > MaxVarRunes {
-		return Var{err: fmt.Errorf("link is over %d characters", MaxVarRunes)}
 	}
 	return Var{value: s}
 }
@@ -280,7 +263,7 @@ func checkVars(vars Vars) (map[string]string, error) {
 			return nil, fmt.Errorf("value %q: %w", name, v.err)
 		}
 		if v.value == "" {
-			return nil, fmt.Errorf("value %q is unset: build it with Text, Number or Link", name)
+			return nil, fmt.Errorf("value %q is unset: build it with Text, Number or Links.To", name)
 		}
 		out[name] = v.value
 	}

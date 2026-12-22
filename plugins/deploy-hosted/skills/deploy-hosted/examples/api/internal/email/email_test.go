@@ -49,7 +49,7 @@ func TestSendShapesTheGatewayRequest(t *testing.T) {
 	res, err := newSender(t, f).Send(context.Background(), "order-receipt", "person@example.org", Vars{
 		"order": Number("1042"),
 		"name":  Text("Ana"),
-		"track": Link("https://shop.example.org", "/orders/1042"),
+		"track": link("https://shop.example.org", "/orders/1042"),
 	}, ForEvent("order-1042-receipt"))
 	if err != nil {
 		t.Fatal(err)
@@ -81,7 +81,7 @@ func TestEventKeyIsPerRecipientAndTemplate(t *testing.T) {
 		t.Helper()
 		vars := Vars{"week": Text("46")}
 		if tmpl == "order-receipt" {
-			vars = Vars{"order": Number("1"), "name": Text("Ana"), "track": Link("https://a.example.org", "/o")}
+			vars = Vars{"order": Number("1"), "name": Text("Ana"), "track": link("https://a.example.org", "/o")}
 		}
 		if _, err := s.Send(context.Background(), tmpl, to, vars, ForEvent(event)); err != nil {
 			t.Fatal(err)
@@ -141,9 +141,9 @@ func TestSendRefusesWhatTheGatewayWouldRefuseBeforeCalling(t *testing.T) {
 		"text over two lines":          {"order-receipt", "a@example.org", Vars{"n": Text("a\nb")}},
 		"number that is not one":       {"order-receipt", "a@example.org", Vars{"n": Number("12abc")}},
 		"negative number":              {"order-receipt", "a@example.org", Vars{"n": Number("-1")}},
-		"link without https":           {"order-receipt", "a@example.org", Vars{"n": Link("http://shop.example.org", "/x")}},
-		"link with a userinfo host":    {"order-receipt", "a@example.org", Vars{"n": Link("https://shop.example.org@evil.test", "/x")}},
-		"link path that escapes":       {"order-receipt", "a@example.org", Vars{"n": Link("https://shop.example.org", "//evil.test")}},
+		"link without https":           {"order-receipt", "a@example.org", Vars{"n": link("http://shop.example.org", "/x")}},
+		"link with a userinfo host":    {"order-receipt", "a@example.org", Vars{"n": link("https://shop.example.org@evil.test", "/x")}},
+		"link path that escapes":       {"order-receipt", "a@example.org", Vars{"n": link("https://shop.example.org", "//evil.test")}},
 		"unset value":                  {"order-receipt", "a@example.org", Vars{"n": {}}},
 		"bad value name":               {"order-receipt", "a@example.org", Vars{"Order": Text("1")}},
 	}

@@ -8,6 +8,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ### Changed
 
+- `deploy-hosted` `0.11.1` (Refs albitor-ltd/albitor#5939; tag follows the merge). Email links come
+  from the app's own address setting, `STACK_APP_ORIGIN`: the email example's `email.NewLinks` and
+  `links.To(path)` replace `email.Link(origin, path)`, whose origin an app had taken from the
+  request's `Host` header, an internal host the gateway refused. An unset setting fails the send,
+  not the boot; a local run without it uses `https://app.invalid`. The local stand-in now refuses a
+  link on any other host, `400 invalid_variable`, as the gateway does.
 - `deploy-hosted` `0.11.0` (Refs albitor-ltd/albitor#5922; tag follows the merge). The email
   example gains a typed local stand-in, `email.RegisterLocal`: under `ALBITOR_LOCAL=1` it reads the
   platform's `email-templates.json` (each confirmed template with its placeholder names and types)

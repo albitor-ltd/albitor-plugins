@@ -33,6 +33,18 @@ they are the app's code from then on, tests included.
 `import "webapp/internal/notifications"` and `notifications.Register,` to
 `api/internal/app/registry.go`. It imports `email`, `gateway` and `identity`, never a sibling feature.
 
+### Moving an app off the older example
+
+An app whose `api/internal/email` has `email.Link` and no `NewLinks` builds link hosts by hand, and
+the gateway may refuse every mail that carries a link. A change build moves it:
+
+1. Copy these files over the existing ones, one by one (`cp -r` of the directory would nest it as
+   `email/email`): `links.go`, `email.go`, `email_local.go`, `links_test.go`, `email_test.go` and
+   `email_local_test.go`. Compare first: keep any edits the app made to `email.go` (and to the other
+   files), carrying them into the new copy.
+2. Replace every hand-built link with `links.To(path)`, from one `email.NewLinks(os.Getenv)` in
+   `main`. `email.Link` is gone, so the compiler finds each call.
+
 ## Send a declared template
 
 The template ids are exactly the ones in the manifest, and nothing else is accepted:
@@ -47,14 +59,21 @@ services:
 
 ```go
 mail, err := email.New(svc, []string{"order-receipt", "weekly-digest"}, logger) // once, in main
+links := email.NewLinks(os.Getenv)                                               // once, in main
 ...
 res, err := mail.Send(ctx, "order-receipt", order.Email, email.Vars{
 	"order": email.Number("1042"),                                  // typed: number
 	"name":  email.Text(order.CustomerName),                        // typed: one line, no link
-	"track": email.Link("https://"+host, "/orders/1042"),            // typed: a link on the app's own host
+	"track": links.To("/orders/1042"),                               // typed: a link on the app's own address
 }, email.ForEvent("order-1042-receipt"))
 ```
 
+- **Build every link with `links.To(path)`.** The address comes from the `STACK_APP_ORIGIN`
+  setting, which is on every function, so a schedule or a queue consumer builds links the same way
+  as a request handler. Never take it from `r.Host`, `X-Forwarded-Host` or any other request header:
+  they can name an internal host, and the gateway refuses the send. With a customer's own domain the
+  setting is still the platform's host, which is expected. A deployed function without the setting
+  fails the send before the call, with an error naming it; a local run uses `https://app.invalid`.
 - **The values are the template's placeholders, exactly.** The platform writes each confirmed,
   enabled template with its placeholder names and types (`text`, `number`, `link`) to
   `email-templates.json` at compose, and refreshes it on a change build whenever the owner's picks
@@ -62,7 +81,7 @@ res, err := mail.Send(ctx, "order-receipt", order.Email, email.Vars{
   writing a send and use those names and types as they are: never rename, shorten or invent one,
   because a missing, extra or wrongly typed value is `400 invalid_variable`. Never edit the file. At
   most 12 values, each at most 500 characters. A `text` value is one line with no URL; a `link` is
-  `https` on the app's own host and nothing else. The constructors check the value rules before the
+  `https` on the app's own host, with no port. The constructors check the value rules before the
   call, so a mistake fails in a test.
 - **Register the typed local stand-in.** Under `ALBITOR_LOCAL=1` the gateway client is a local
   stand-in, and an email send needs one. In `main`, next to `email.New`, call
@@ -70,15 +89,17 @@ res, err := mail.Send(ctx, "order-receipt", order.Email, email.Vars{
   `email-templates.json` (found by walking up from the working directory, or `EMAIL_TEMPLATES_FILE`)
   on every send and answers as the gateway does: `404 unknown_template` for an id that is not
   confirmed, `400 invalid_variable` for a missing, extra or wrongly typed value, otherwise a `sent`
-  disposition. Never replace it with a stand-in that accepts any variables: a send with a wrong name
-  would then pass every local walk and fail every send once deployed. A repository with no emails
-  file fails each local send loudly rather than passing it.
+  disposition. A link off the app's own address is `400 invalid_variable` too. Never replace it with
+  a stand-in that accepts any variables: a send with a wrong name would then pass every local walk
+  and fail every send once deployed. A repository with no emails file fails each local send loudly
+  rather than passing it.
 - **Never write wording in the app.** There is no subject, body, sender, reply-to or link-host
   field, and the gateway refuses one (`400 bad_request`). To change what a mail says, the owner
   edits the template in the app's email settings.
 - **`ForEvent` makes a handler safe to run twice.** The same event, template, address and values
-  returns the first answer and sends nothing; the key is a hash of the event, template and address, so one event can mail several people or templates. Name the business event (`order-1042-receipt`), not a
-  timestamp. Leave it off for a mail that may truly repeat; Send then uses a fresh key.
+  returns the first answer and sends nothing; the key is a hash of the event, template and address,
+  so one event can mail several people or templates. Name the business event (`order-1042-receipt`),
+  not a timestamp. Leave it off for a mail that may truly repeat; Send then uses a fresh key.
 - **Never put an address in a log, a URL or an error shown to a person.**
 
 ### What each answer means
