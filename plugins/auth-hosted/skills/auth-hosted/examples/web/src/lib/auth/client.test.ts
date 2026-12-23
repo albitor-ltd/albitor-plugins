@@ -1,5 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { deleteAccount, isHostedUrl, loginUrl, signInErrorMessage, signOut, signOutAndLeave } from './client';
+import {
+	deleteAccount,
+	forgetSignInAttempt,
+	isHostedUrl,
+	isSignInLoop,
+	loginUrl,
+	SIGN_IN_LOOP_MS,
+	SIGN_IN_STAMP,
+	signInErrorMessage,
+	signOut,
+	signOutAndLeave
+} from './client';
 
 const session = vi.hoisted(() => ({ clearSession: vi.fn() }));
 vi.mock('./session', () => session);
@@ -107,5 +118,42 @@ describe('deleteAccount', () => {
 		expect(await deleteAccount()).toMatchObject({ ok: false, code: 'unavailable' });
 		stubFetch(() => new Response('<html>', { status: 400 }));
 		expect(await deleteAccount()).toMatchObject({ ok: false, code: 'unavailable' });
+	});
+});
+
+describe('isSignInLoop', () => {
+	const now = 1_000_000;
+	const just = now - 1_000;
+
+	it('never holds back a bare visit, however soon', () => {
+		expect(isSignInLoop(null, 'enter', just, now)).toBe(false);
+		expect(isSignInLoop(null, 'goto', just, now)).toBe(false);
+	});
+
+	it('stops an automatic redirect that comes round again', () => {
+		for (const navigation of ['enter', 'goto']) {
+			expect(isSignInLoop('/reports', navigation, just, now)).toBe(true);
+		}
+		expect(isSignInLoop('/', 'enter', just, now)).toBe(true);
+	});
+
+	it('lets the first arrival and a late one through', () => {
+		expect(isSignInLoop('/reports', 'enter', 0, now)).toBe(false);
+		expect(isSignInLoop('/reports', 'enter', now - SIGN_IN_LOOP_MS, now)).toBe(false);
+	});
+
+	it('never holds back a clicked link', () => {
+		expect(isSignInLoop('/listings', 'link', just, now)).toBe(false);
+	});
+});
+
+describe('forgetSignInAttempt', () => {
+	it('removes the stamp, and does not throw without storage', () => {
+		const removeItem = vi.fn();
+		vi.stubGlobal('sessionStorage', { removeItem });
+		forgetSignInAttempt();
+		expect(removeItem).toHaveBeenCalledWith(SIGN_IN_STAMP);
+		vi.stubGlobal('sessionStorage', undefined);
+		expect(() => forgetSignInAttempt()).not.toThrow();
 	});
 });

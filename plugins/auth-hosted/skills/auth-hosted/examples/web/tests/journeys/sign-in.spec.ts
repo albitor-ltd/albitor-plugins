@@ -95,14 +95,36 @@ base.describe("signed out", () => {
 
     // A code this page does not know is a general message, never reflected into the page.
     await page.goto("/sign-in?error=%3Cb%3Eboom%3C%2Fb%3E");
-    await expect(page.getByRole("alert")).toHaveText("We could not finish signing you in.");
+    // The shell may hold an empty alert region of its own.
+    await expect(page.getByRole("alert").filter({ hasText: /\S/ })).toHaveText("We could not finish signing you in.");
   });
 
-  base("a second arrival at sign-in so soon does not send the person round again", async ({ page }) => {
+  base("visiting sign-in twice hands the visitor over both times", async ({ page }) => {
     const logins = await captureLoginRequests(page);
     await page.goto("/sign-in");
     await expect.poll(() => logins.length).toBe(1);
     await page.goto("/sign-in");
+    await expect.poll(() => logins.length).toBe(2);
+  });
+
+  base("a sign-in that keeps no session is not sent round a second time", async ({ page, request }) => {
+    environmentOnlySkip(base, deployed, "environment-only: the loop is made by standing in for the identity provider");
+    const me = await request.get("/api/me").catch(() => undefined);
+    base.skip(!me || me.status() !== 401, "no API that refuses an anonymous visitor behind /api/me");
+
+    // Stand in for a sign-in that comes back to where the person was headed with no session, as
+    // when the browser drops the cookies: the guard sends them to sign in again.
+    const logins: URL[] = [];
+    await page.route("**/api/auth/login**", (route) => {
+      const url = new URL(route.request().url());
+      logins.push(url);
+      return route.fulfill({
+        status: 200,
+        contentType: "text/html",
+        body: `<meta http-equiv="refresh" content="0;url=${url.searchParams.get("next") ?? "/"}"><title>Signing you in</title>`,
+      });
+    });
+    await page.goto("/reports");
     await expect(page.getByRole("heading", { level: 1, name: "We could not keep you signed in" })).toBeVisible();
     await page.waitForTimeout(500);
     expect(logins).toHaveLength(1);

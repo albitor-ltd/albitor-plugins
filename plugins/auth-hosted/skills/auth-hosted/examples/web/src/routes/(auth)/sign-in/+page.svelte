@@ -2,37 +2,37 @@
      the app's Cognito hosted page. This page sends the browser there straight away (through the
      API, which starts the sign-in), and its button is the fallback. When the API sends a person back
      with ?error=<code> the sign-in did not finish: the page says so and does NOT redirect again, so a
-     failure cannot loop, and a second arrival within 30 seconds does not redirect either. Restyle and reword freely. -->
+     failure cannot loop. Nor does it go round again when an automatic redirect brings the person back
+     within 30 seconds (isSignInLoop); a typed address or a clicked link is never held back. Restyle and
+     reword freely. -->
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { afterNavigate } from '$app/navigation';
 	import { page } from '$app/state';
 	import { nextPath } from '../../../lib/auth/guard';
-	import { loginUrl, signInErrorMessage } from '../../../lib/auth/client';
+	import { isSignInLoop, loginUrl, SIGN_IN_STAMP, signInErrorMessage } from '../../../lib/auth/client';
 	import { Button } from '../../../lib/kit';
 
 	const error = page.url.searchParams.get('error');
 	const href = loginUrl(nextPath(page.url.searchParams.get('next')));
 
-	// The page hands the browser to Cognito at most once in this window. A second arrival so soon
-	// means the sign-in "worked" but no session was kept (a blocked cookie, say), and going round
-	// again would loop for ever: say so instead. The stamp is per tab and best effort.
-	const WINDOW_MS = 30_000;
-	const STAMP = 'app.sign-in.at';
+	// An automatic redirect here so soon after the last hand-over means the sign-in "worked" but no
+	// session was kept (a blocked cookie, say), and going round again would loop for ever: say so
+	// instead. The stamp is per tab and best effort.
 	let looped = $state(false);
 
 	function go() {
 		window.location.assign(href);
 	}
 
-	onMount(() => {
+	afterNavigate(({ type }) => {
 		if (error) return;
 		try {
-			const last = Number(sessionStorage.getItem(STAMP));
-			if (last && Date.now() - last < WINDOW_MS) {
+			const last = Number(sessionStorage.getItem(SIGN_IN_STAMP));
+			if (isSignInLoop(page.url.searchParams.get('next'), type, last, Date.now())) {
 				looped = true;
 				return;
 			}
-			sessionStorage.setItem(STAMP, String(Date.now()));
+			sessionStorage.setItem(SIGN_IN_STAMP, String(Date.now()));
 		} catch {
 			// No storage: redirect, as the first arrival would.
 		}

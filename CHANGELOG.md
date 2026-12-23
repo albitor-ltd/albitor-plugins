@@ -14,6 +14,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   copied or deleted; before, both writes fell through to the real row, so one walk's change (a
   member promoted) failed every later walk. Ordinary callers are unchanged. An existing app keeps
   the store it was seeded with unless a plugin update ports the change into it.
+- `test-playwright` `0.17.0` (Refs albitor-ltd/albitor#5944; tag follows the merge). New
+  `helpers/hosted-account.ts`: `signUpOnHostedPage`, `confirmOnHostedPage` and
+  `signInOnHostedPage` drive the hosted sign-in page for a journey spec. They wait for the form
+  that is really showing (the provider changes its address before it swaps sign-in for sign-up),
+  and for the redirect from `/sign-in` or an already signed-in app, so a spec no longer fills the
+  wrong form or skips the sign-in. A platform-confirmed account has no code typed. The skill now
+  says which calls carry `X-Fixture-Scope` (not every one) and to read an edit back through the page
+  or the `request` fixture.
+- `auth-hosted` `0.7.8` (Refs albitor-ltd/albitor#5944; tag follows the merge). The example sign-in
+  page stops only a redirect loop: a second arrival within 30 seconds is held back only when it
+  carries `next` and is not a clicked link, and a seen session forgets the earlier hand-over. Typing
+  or visiting `/sign-in` twice, or signing out soon after signing in, no longer says "We could not
+  keep you signed in".
 - `deploy-hosted` `0.11.1` (Refs albitor-ltd/albitor#5939; tag follows the merge). Email links come
   from the app's own address setting, `STACK_APP_ORIGIN`: the email example's `email.NewLinks` and
   `links.To(path)` replace `email.Link(origin, path)`, whose origin an app had taken from the

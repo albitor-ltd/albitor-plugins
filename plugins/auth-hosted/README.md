@@ -91,8 +91,13 @@ beside the variables above or on a deployed function. There the hosted routes sa
    again. A domain refusal redirects to `/not-allowed` (no address in the URL) and sets no session. A
    cookie value over 4000 bytes is refused (`toolarge`) rather than dropped by the browser, which would
    loop. As a last guard against a loop the cause of which is not known (a browser that blocks the
-   cookies), the sign-in page hands the browser to Cognito at most once per 30 seconds per tab; a
-   second arrival says "We could not keep you signed in".
+   cookies), the sign-in page does not hand the browser to Cognito again when an automatic redirect
+   brings it back within 30 seconds in the same tab; it says "We could not keep you signed in". Such
+   a redirect is one carrying `next` (the route guard always sets it) that is not a clicked link, and
+   seeing a session forgets the earlier hand-over, so typing or visiting `/sign-in` again, clicking
+   Sign in again and signing out soon after signing in are never held back. Still held back, signed
+   out in one tab within 30 seconds: loading the same private address (or `/sign-in?next=`) a second
+   time, and opening a private page again after backing out of Cognito's page.
 4. An expired session is refreshed from the refresh cookie at the token endpoint (`refresh_token` grant).
    A refused refresh token ends the session; an unreachable endpoint is a 503 and keeps it.
 5. `POST /api/auth/sign-out` revokes the refresh token (`/oauth2/revoke`, best effort), clears the
