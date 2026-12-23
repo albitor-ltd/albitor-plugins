@@ -8,6 +8,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ### Changed
 
+- `data-dynamodb` `0.6.1` (Refs albitor-ltd/albitor#5944; tag follows the merge). A platform walk
+  no longer changes an ordinary record. Under a fixture scope, `Replace` of one copies it into the
+  walk's own row, `Delete` leaves a tombstone, and `Query` drops the ordinary rows the walk has
+  copied or deleted; before, both writes fell through to the real row, so one walk's change (a
+  member promoted) failed every later walk. Ordinary callers are unchanged. An existing app keeps
+  the store it was seeded with unless a plugin update ports the change into it.
 - `deploy-hosted` `0.11.1` (Refs albitor-ltd/albitor#5939; tag follows the merge). Email links come
   from the app's own address setting, `STACK_APP_ORIGIN`: the email example's `email.NewLinks` and
   `links.To(path)` replace `email.Link(origin, path)`, whose origin an app had taken from the
