@@ -10,6 +10,7 @@ contributes, and the platform composer renders it into a new app.
 | Repository path in the app | Mode | What |
 | --- | --- | --- |
 | `infrastructure/aws/{main,variables,versions,backend,outputs}.tf` | starting point | The root: reads `albitor.yaml`, checks it, calls the modules |
+| `infrastructure/aws/modules/{data,api,auth,user-requests,site,alarms}/` | starting point | The modules the root calls by local path, with the site's router function and the people-request handler |
 | `infrastructure/aws/.terraform.lock.hcl` | starting point | Provider checksums for the pinned providers |
 | `infrastructure/aws/terraform.tfvars` | example | Per-environment choices: DNS mode, domain, alarm address |
 | `.github/workflows/ci.yml` | starting point (manifest mode `managed` until the platform admits example) | Build, test and Terraform checks; read-only |
@@ -17,14 +18,20 @@ contributes, and the platform composer renders it into a new app.
 | `.github/workflows/destroy.yml` | starting point (manifest mode `managed` until the platform admits example) | Destroys one environment ("Delete app"): unblocks, `terraform destroy`, then a `destroy receipt`; manual dispatch only |
 | `scripts/tf-unlock-stale.sh` | starting point | Clears a stale same-account state lock before init |
 | `scripts/seed-platform-accounts.sh` | starting point | Seeds the demo, verifier and verifier-b accounts, and the owner when invite-only, into the pool, from the deploy job |
-| `modules/user-requests` (a module, not copied) | module | A small function in the stack that applies the platform's invitations and owner recovery to the user pool (see "People requests") |
+| `infrastructure/aws/modules/user-requests` | starting point | A small function in the stack that applies the platform's invitations and owner recovery to the user pool (see "People requests") |
 | `docs/inviting-people.md` | example, held for handover | Tells the owner how to add people and recover the owner; written into the repository at handover |
 
 It contributes the `github-actions` and `terraform` entries of the held `dependabot.yml`. The
-modules in `modules/{data,api,site,alarms,auth}` are not copied into the app: the root consumes them by
-`git::` source at `?ref=deploy-byoa-aws/v<version>`, so a root and its modules always match. The
-ref is a literal, and a release moves it with `plugin.json`'s version (the tag is cut after merge;
-a composed root cannot `init` before it exists).
+modules are seeded once, like the root, and the app owns them: no seeded file names a remote module
+source. Their sources are under `templates/infrastructure/aws/modules/`; their tests stay in the
+plugin, under `tests/modules/`, and are not seeded. Each new module file needs its own entry in
+`plugin.json`'s `contributes.files`.
+
+**An existing app** that still calls the modules at a release tag keeps working. To adopt the local
+ones, copy `templates/infrastructure/aws/modules/` from 0.17.0 or later into
+`infrastructure/aws/modules/`, set each `source` to `./modules/<name>`, and keep every module name,
+resource name, `count` and `for_each` as it is. Read the plan before applying it: it should destroy
+and replace nothing. Older releases' module files do not pass the platform's checks.
 
 ## Behaviour worth knowing
 
@@ -75,8 +82,9 @@ a composed root cannot `init` before it exists).
 - **The manifest is not trusted.** It is agent-written. Every value that steers a resource passes a
   variable `validation` in its module (names, key types, paths, hosts) and is used only as an
   attribute value, never spliced into a policy, script or command.
-- **Pins are exact.** Terraform providers, the root's and modules' `required_providers`, the
-  lockfile, Terraform itself and every workflow action (a full commit SHA).
+- **Pins are exact.** The root's `required_providers`, the lockfile, Terraform itself and every
+  workflow action (a full commit SHA). The modules state minimum provider versions only, so a
+  provider bump is made in the root alone.
 - **No stored cloud key.** `deploy.yml` assumes the role in `env/<environment>.deploy.env` by OIDC.
   `id-token: write` is on the deploy job alone; triggers are `push` to main and `workflow_dispatch`
   (inputs `environment` and `ref`, as the platform dispatches it for a promotion). The `ship SPA`

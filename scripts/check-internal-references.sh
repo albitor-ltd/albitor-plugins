@@ -18,9 +18,8 @@
 # in place, is still a finding.
 #
 # It checks the files the manifest's `contributes.files` renders (templates/<path>; a declared glob
-# or directory is expanded), every file under the plugin's skills/*/examples/ (an agent copies
-# them into the customer's repository), and the Terraform modules the rendered stack fetches
-# (modules/), which the customer's plan downloads.
+# or directory is expanded) and every file under the plugin's skills/*/examples/ (an agent copies
+# them into the customer's repository).
 # Exit 0: clean. Exit 2: a finding, printed as <path>:<line>: <match>: <text>.
 set -uo pipefail
 export LC_ALL=C
@@ -81,12 +80,6 @@ while IFS= read -r -d '' f; do
   ex="${f#"$plugin"/skills/}"
   add_file "$f" "${ex#*/examples/}"
 done < <(find "$plugin"/skills -path '*/examples/*' -type f -print0 2>/dev/null | sort -z)
-if [[ -d "$plugin/modules" ]]; then
-  while IFS= read -r -d '' f; do
-    case "$f" in */tests/*) continue ;; esac
-    add_file "$f" "${f#"$plugin"/}"
-  done < <(find "$plugin/modules" -type f -print0 | sort -z)
-fi
 
 declared="$(jq -r '(.contributes.files // []) | length' "$manifest")"
 if [[ "$declared" -gt 0 && ${#files[@]} -eq 0 ]]; then
@@ -113,9 +106,9 @@ for entry in "${files[@]}"; do
     # albitor.yaml as a bare file name.
     # shellcheck disable=SC2016 # a sed regex: the $ is literal
     cleaned="$(printf '%s' "$cleaned" | sed -E 's#(^|[[:space:]"(=`])albitor\.yaml(\.?([[:space:]"),:;`]|$))#\1 \2#g')"
-    # The managed stack's two shapes, anchored to its main.tf.
+    # The manifest version the seeded stack checks, anchored to its main.tf.
     if [[ "$rel" == "infrastructure/aws/main.tf" ]]; then
-      cleaned="$(printf '%s' "$cleaned" | sed -E -e 's#"albitor/v1"# #g' -e 's#^[[:space:]]*source[[:space:]]*=[[:space:]]*"git::https://github\.com/albitor-ltd/albitor-plugins\.git//plugins/[a-z0-9-]+/modules/[a-z0-9-]+\?ref=[a-z0-9./_-]+"[[:space:]]*$# #')"
+      cleaned="$(printf '%s' "$cleaned" | sed -E 's#"albitor/v1"# #g')"
     fi
     # A manifest version in the CI workflow's check.
     [[ "$rel" == ".github/workflows/ci.yml" ]] && cleaned="$(printf '%s' "$cleaned" | sed -E 's#"albitor/v1"# #g')"
@@ -131,7 +124,7 @@ for entry in "${files[@]}"; do
 done
 
 if [[ -z "$findings" ]]; then
-  echo "internal-references check passed: ${#files[@]} files rendered or fetched by $(jq -r .name "$manifest")"
+  echo "internal-references check passed: ${#files[@]} files rendered by $(jq -r .name "$manifest")"
   exit 0
 fi
 echo "internal-references check FAILED: a rendered file names the platform, an issue or an ADR." >&2

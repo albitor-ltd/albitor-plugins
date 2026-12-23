@@ -1,7 +1,7 @@
 # Applies the people requests the platform writes into the app's secret store. The platform holds no
 # deploy identity and no user-pool call: it writes one parameter through the secret-provision role
-# the account owner granted, and this function, in the app's own account, does the rest. See the
-# plugin README ("People requests") for the contract.
+# the account owner granted, and this function, in the app's own account, does the rest. The
+# request contract is described at the top of handler/handler.py.
 
 data "aws_caller_identity" "current" {}
 

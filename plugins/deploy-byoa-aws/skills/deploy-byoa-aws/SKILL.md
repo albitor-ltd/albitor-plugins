@@ -14,9 +14,26 @@ infrastructure.
 ## Starting points
 
 The workflows `ci.yml`, `deploy.yml` and `destroy.yml` under `.github/workflows/`,
-`infrastructure/aws/*.tf`, `infrastructure/aws/.terraform.lock.hcl` and the two scripts under
+`infrastructure/aws/*.tf`, the modules under `infrastructure/aws/modules/`,
+`infrastructure/aws/.terraform.lock.hcl` and the two scripts under
 `scripts/` are seeded once and are yours from then on. Change them when the app needs it, and do not
 weaken the checks the pipeline runs (the tests and the receipts).
+
+- The platform checks some of these as seeded. Leave every file in `modules/user-requests/`,
+  `modules/auth/outputs.tf`, and the `user_admin` statement and policy in `modules/api/main.tf`
+  unchanged. Put a new auth output in a new file in that module.
+
+## Changing the Terraform: addresses are live state
+
+A resource's address (module name, resource name, `count` and `for_each` key) is what ties the
+code to the thing running in the account. Change it and Terraform destroys the old one and creates
+a new, empty one.
+
+- Rename or move a resource or module only with a `moved` block, and keep a module's `count`.
+- Run `terraform plan` against the deployed stack and read it before the change is applied.
+- A planned destroy or replace of a table, bucket, user pool or CloudFront distribution is a
+  blocker: stop and fix the change, unless removing it is exactly what was asked.
+- Keep the modules as local paths (`./modules/<name>`); do not replace them with remote sources.
 
 ## What you may change
 

@@ -6,7 +6,11 @@ import os
 import sys
 import unittest
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "handler"))
+# The handler is seeded into apps from the plugin's templates; its tests stay here.
+sys.path.insert(0, os.path.join(
+    os.path.dirname(__file__), "..", "..", "..",
+    "templates", "infrastructure", "aws", "modules", "user-requests", "handler",
+))
 import handler  # noqa: E402
 
 PREFIX = "/albitor/apps/shop/secrets/"

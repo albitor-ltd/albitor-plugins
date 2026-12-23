@@ -6,9 +6,7 @@ the account owner granted. An EventBridge rule on that name prefix invokes this 
 Parameter Store change event. The function reads the request, applies it to this app's user pool,
 deletes the request and leaves a small result next to it.
 
-The contract (version 1) is documented in the plugin README ("People requests").
-
-Request payload (JSON):
+Request payload (JSON, contract version 1):
   v                 1
   kind              "invite" | "recover_owner"
   environment       must equal this stack's environment

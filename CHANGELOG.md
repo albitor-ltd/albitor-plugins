@@ -8,6 +8,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ### Changed
 
+- `deploy-byoa-aws` `0.17.0` (Refs #137; tag follows the merge). Seeds its Terraform modules in
+  the app instead of fetching them: they are under `infrastructure/aws/modules/`, called by local
+  path, and the app owns them like the rest of the stack. Module and resource addresses are
+  unchanged, so adopting this in an existing app replaces nothing. The skill now says addresses are
+  live state: rename only with a `moved` block, and treat a planned destroy or replace of a table,
+  bucket, user pool or distribution as a blocker. The modules state minimum
+  provider versions; the root and its lock file pin them.
 - `data-dynamodb` `0.6.1` (Refs albitor-ltd/albitor#5944; tag follows the merge). A platform walk
   no longer changes an ordinary record. Under a fixture scope, `Replace` of one copies it into the
   walk's own row, `Delete` leaves a tombstone, and `Query` drops the ordinary rows the walk has

@@ -1,5 +1,5 @@
 variable "name_prefix" {
-  description = "Prefix for every AWS name the module derives, such as plantrain-preview."
+  description = "Prefix for every AWS name the module derives, such as my-app-preview."
   type        = string
 
   validation {
@@ -127,7 +127,7 @@ variable "user_admin_group" {
 }
 
 variable "posture" {
-  description = "services.auth.posture. public opens only the routes in public_routes (the auth-cognito API reads it as AUTH_POSTURE); private opens nothing. It changes nothing in the pool."
+  description = "services.auth.posture. public opens only the routes in public_routes (the API reads it as AUTH_POSTURE); private opens nothing. It changes nothing in the pool."
   type        = string
   default     = "private"
 

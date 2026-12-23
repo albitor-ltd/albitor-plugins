@@ -11,8 +11,7 @@
 //
 // The cost: a route whose last segment has a dot (/users/jane.doe) is taken for a file and fails.
 // Listing known asset extensions instead was rejected, because a real file with an unlisted
-// extension would then be rewritten to the shell. The plugin README tells apps to keep dots out of
-// the last segment of a route.
+// extension would then be rewritten to the shell. So keep dots out of the last segment of a route.
 function handler(event) {
   var request = event.request;
   var uri = request.uri;

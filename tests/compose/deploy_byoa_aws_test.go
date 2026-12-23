@@ -191,6 +191,8 @@ func TestDeployBYOAComposes(t *testing.T) {
 		"infrastructure/aws/main.tf", "infrastructure/aws/variables.tf", "infrastructure/aws/versions.tf",
 		"infrastructure/aws/backend.tf", "infrastructure/aws/outputs.tf", "infrastructure/aws/.terraform.lock.hcl",
 		"scripts/tf-unlock-stale.sh", "scripts/seed-platform-accounts.sh",
+		"infrastructure/aws/modules/site/functions/spa-router.js",
+		"infrastructure/aws/modules/user-requests/handler/handler.py",
 	} {
 		if _, ok := res.Files[p]; !ok {
 			t.Errorf("%s is not in the composed tree", p)
@@ -250,29 +252,41 @@ func TestDeployBYOAComposes(t *testing.T) {
 
 var moduleSourceRE = regexp.MustCompile(`source\s*=\s*"([^"]+)"`)
 
-// TestDeployBYOAModulesAreVersioned: the managed root consumes the plugin's modules by a git
-// source whose ref is this plugin's release tag, so a root and its modules always match. The ref
-// is a literal (Terraform takes no variable in a source) and moves with plugin.json's version.
-func TestDeployBYOAModulesAreVersioned(t *testing.T) {
+// TestDeployBYOAModulesAreSeeded: the root calls its modules by a local path, every file of those
+// modules is contributed to the app, and no seeded file names a remote module.
+func TestDeployBYOAModulesAreSeeded(t *testing.T) {
 	sub := byoaSubject(t)
-	version := sub.Manifest.Version
-	if version == "" {
-		t.Fatal("plugin.json has no version")
-	}
+	res := composeBYOA(t)
 	main := string(sub.Tree["templates/infrastructure/aws/main.tf"])
 	sources := moduleSourceRE.FindAllStringSubmatch(main, -1)
 	if len(sources) == 0 {
 		t.Fatal("main.tf calls no module")
 	}
-	want := "git::https://github.com/albitor-ltd/albitor-plugins.git//plugins/deploy-byoa-aws/modules/"
 	for _, m := range sources {
-		src := m[1]
-		if !strings.HasPrefix(src, want) || !strings.HasSuffix(src, "?ref=deploy-byoa-aws/v"+version) {
-			t.Errorf("module source %q is not %s<name>?ref=deploy-byoa-aws/v%s", src, want, version)
+		name, ok := strings.CutPrefix(m[1], "./modules/")
+		if !ok {
+			t.Errorf("module source %q is not ./modules/<name>", m[1])
+			continue
 		}
-		dir := strings.TrimSuffix(strings.TrimPrefix(src, want), "?ref=deploy-byoa-aws/v"+version)
-		if _, err := os.Stat(filepath.Join(byoaDir(t), "modules", dir)); err != nil {
-			t.Errorf("module source %q names no module in the plugin: %v", src, err)
+		if _, ok := res.Files["infrastructure/aws/modules/"+name+"/main.tf"]; !ok {
+			t.Errorf("module source %q names no module in the composed tree", m[1])
+		}
+	}
+	const prefix = "templates/infrastructure/aws/modules/"
+	for p, body := range sub.Tree {
+		if !strings.HasPrefix(p, prefix) || strings.Contains(p, "__pycache__") {
+			continue
+		}
+		got, ok := res.Files[strings.TrimPrefix(p, "templates/")]
+		if !ok {
+			t.Errorf("%s is not contributed to the app", p)
+		} else if string(got) != string(body) {
+			t.Errorf("%s is not seeded byte for byte", p)
+		}
+	}
+	for p, body := range res.Files {
+		if strings.HasPrefix(p, "infrastructure/") && strings.Contains(string(body), "git::") {
+			t.Errorf("%s names a remote module source", p)
 		}
 	}
 }

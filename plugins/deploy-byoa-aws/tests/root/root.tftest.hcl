@@ -1,5 +1,5 @@
-# The managed root stack, planned offline against the real modules (the verify script points the
-# git module sources at this checkout) with the AWS provider mocked. Each run reads a manifest
+# The root stack, planned offline against the modules it is seeded with, with the AWS provider
+# mocked. Each run reads a manifest
 # fixture, so what the stack renders is a function of albitor.yaml alone.
 mock_provider "aws" {
   mock_data "aws_iam_policy_document" {

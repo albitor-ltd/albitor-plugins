@@ -4,15 +4,14 @@
 #
 #   verify-deploy-byoa-aws.sh [--composed <dir>]
 #
-# Each module under plugins/deploy-byoa-aws/modules runs its own tests/*.tftest.hcl. The managed
-# root (templates/infrastructure/aws) consumes the modules by a git source pinned to a release tag
-# that does not exist until the plugin is tagged, so this lays the root over a scratch directory
-# and points each module source at this checkout instead; the ref stays checked by the Go compose
-# test. The root is then validated and run against the manifest fixtures in tests/root.
+# The root and its modules are seeded into apps from templates/infrastructure/aws; the module tests
+# stay in the plugin, under tests/modules/<name>, and each runs over a scratch copy of its module.
+# The root, modules and all, is copied to a scratch directory, validated and run against the
+# manifest fixtures in tests/root.
 #
 # --composed <dir> also validates and plans the root of a composed tree (the output of
-# tests/compose, COMPOSE_OUT_BYOA): the real albitor.yaml the composer wrote, read by the rendered
-# stack, with the same module rewrite. It runs the "composed" test only.
+# tests/compose, COMPOSE_OUT_BYOA): the real albitor.yaml the composer wrote, read by the composed
+# stack and its composed modules. It runs the "composed" test only.
 #
 # Needs terraform >= 1.12 and network access to the Terraform registry for the provider plugins.
 set -euo pipefail
@@ -35,22 +34,27 @@ work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 
 # terraform's plugin cache keeps repeated inits fast and offline-tolerant.
-export TF_PLUGIN_CACHE_DIR="$work/plugin-cache"
+export TF_PLUGIN_CACHE_DIR="${TF_PLUGIN_CACHE_DIR:-$work/plugin-cache}"
 mkdir -p "$TF_PLUGIN_CACHE_DIR"
 export TF_IN_AUTOMATION=1
 
 echo "== terraform fmt"
-terraform fmt -check -recursive "$plugin/modules" "$plugin/templates/infrastructure/aws" "$plugin/tests"
+terraform fmt -check -recursive "$plugin/templates/infrastructure/aws" "$plugin/tests"
 
 echo "== user-requests handler"
-python3 -I -m unittest discover -s "$plugin/modules/user-requests/tests" -p 'test_*.py'
+python3 -I -B -m unittest discover -s "$plugin/tests/modules/user-requests" -p 'test_*.py'
 
-for dir in "$plugin"/modules/*/; do
+modules="$plugin/templates/infrastructure/aws/modules"
+for dir in "$modules"/*/; do
   name="$(basename "$dir")"
   echo "== module $name"
   scratch="$work/modules/$name"
   mkdir -p "$scratch"
   cp -R "$dir/." "$scratch/"
+  mkdir -p "$scratch/tests"
+  cp "$plugin/tests/modules/$name/"*.tftest.hcl "$scratch/tests/"
+  # A module states minimum provider versions; test it on the versions the root locks.
+  cp "$plugin/templates/infrastructure/aws/.terraform.lock.hcl" "$scratch/"
   (
     cd "$scratch"
     terraform init -backend=false -input=false >/dev/null
@@ -60,16 +64,15 @@ for dir in "$plugin"/modules/*/; do
   )
 done
 
-# lay_root <dest>: the managed root with each module source pointed at this checkout.
+# lay_root <root dir> <dest>: a copy of a stack, its modules included, with no backend.
 lay_root() {
-  local dest="$1"
+  local src="$1" dest="$2"
   mkdir -p "$dest"
-  cp -R "$plugin/templates/infrastructure/aws/." "$dest/"
+  cp -R "$src/." "$dest/"
   # The backend is configured by the pipeline at init; there is none to reach here.
   rm -f "$dest/backend.tf"
-  sed -i -E "s#\"git::https://github.com/albitor-ltd/albitor-plugins\.git//plugins/deploy-byoa-aws/modules/([a-z-]+)\?ref=[^\"]+\"#\"$plugin/modules/\1\"#" "$dest/main.tf"
-  if grep -q 'git::' "$dest/main.tf"; then
-    echo "error: a module source in main.tf was not rewritten to the local checkout" >&2
+  if grep -rq 'git::' "$dest" --include='*.tf'; then
+    echo "error: the stack names a remote module source" >&2
     exit 1
   fi
 }
@@ -77,7 +80,7 @@ lay_root() {
 if [[ -z "$composed" ]]; then
   echo "== root against the manifest fixtures"
   scratch="$work/root/infrastructure/aws"
-  lay_root "$scratch"
+  lay_root "$plugin/templates/infrastructure/aws" "$scratch"
   cp -R "$plugin/tests/root/." "$scratch/"
   # Fixtures are tests/root/fixtures; the test file sits beside them.
   rm -f "$scratch/terraform.tfvars"
@@ -92,8 +95,8 @@ else
   scratch="$work/composed"
   mkdir -p "$scratch"
   cp "$composed/albitor.yaml" "$scratch/albitor.yaml"
-  lay_root "$scratch/infrastructure/aws"
-  cp "$composed/infrastructure/aws/terraform.tfvars" "$scratch/infrastructure/aws/terraform.tfvars"
+  # The composed tree's own stack, so a module file the manifest forgot to contribute fails here.
+  lay_root "$composed/infrastructure/aws" "$scratch/infrastructure/aws"
   mkdir -p "$scratch/infrastructure/aws/tests"
   cp "$plugin/tests/root/composed.tftest.hcl" "$scratch/infrastructure/aws/tests/composed.tftest.hcl"
   # The stack hashes the built shell's inline scripts; a composed tree has no build, so stand one in.
