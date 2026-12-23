@@ -424,8 +424,9 @@ async function judgeScreen(page: Page, problems: string[], origin: string): Prom
 // first lets a report already on its way arrive.
 type JourneyFixtures = {
   appAuthHeaders: Record<string, string>;
-  // This test's walk scope (a UUID), sent as X-Fixture-Scope on every call it makes to the app, from
-  // the browser and from `request`. See FIXTURE_SCOPE_HEADER.
+  // This test's walk scope (a UUID), sent as X-Fixture-Scope on the context's same-origin fetch and
+  // XHR calls and on `request` (not page.request, streams, redirect hops, page loads or images). See
+  // FIXTURE_SCOPE_HEADER.
   walkScope: string;
 };
 

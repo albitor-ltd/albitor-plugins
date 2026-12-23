@@ -23,8 +23,8 @@ import { test as base } from "./journey";
 // `fixtureScope` deletes exactly what the test created when the test ends, and fails the test if
 // something was left behind. Never seed by writing to a database.
 //
-// On a deployed app the test's `walkScope` also goes out as X-Fixture-Scope on every call, from
-// the browser and from `request`: the app's data store tags what a platform walk writes with it,
+// On a deployed app the test's `walkScope` also goes out as X-Fixture-Scope on the context's
+// same-origin fetch and XHR calls and on `request` (not page.request or other traffic): the app's data store tags what a platform walk writes with it,
 // hides it from every other caller and lets it expire, so a record the app cannot delete (a room
 // that can only be retired, say) still leaves nothing behind. Create such records through
 // `fixtureScope` or `request`, never through a context of your own.

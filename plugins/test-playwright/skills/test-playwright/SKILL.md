@@ -92,11 +92,14 @@ test("browse the claims", async ({ page, fixtureScope }) => {
 - **Seed through the app's API with `fixtureScope`**, which deletes exactly what the test created
   and fails the test if something is left behind. Never write to a database, never put records in
   the app's code, and never add a test-only route to the app (see "Seeding a deployed preview").
-- **A walk's data never reaches real users.** On a deployed app every call a journey test makes
-  carries `X-Fixture-Scope: <the test's walkScope>`: the browser's calls to the app, `request`, and
-  `fixtureScope`. The app's data store tags what that writes, hides it from everyone but the walk and
-  lets it expire in 24 hours, so a record the app can only retire (a room) leaves nothing behind.
-  Create records through `fixtureScope` or the test's `request`, not a context of your own. Keep
+- **A walk's data never reaches real users.** On a deployed app a journey test sends
+  `X-Fixture-Scope: <the test's walkScope>` on the same-origin fetch and XHR calls of the walk's
+  `context`, and on the `request` fixture (`fixtureScope` uses it). The app's data store tags what
+  such a call writes, hides it from everyone but the walk and lets it expire in 24 hours, so a record
+  the app can only retire (a room) leaves nothing behind. It is NOT sent on `page.request`, event
+  streams, the hop after a redirect, page loads, downloads, images, or a context the spec creates
+  itself: a call without it does not see the walk's records or edits. So read back an edit through
+  the page or the `request` fixture, and create records through `fixtureScope` or `request`. Keep
   using `fixtureScope`'s cleanup too: it removes what it can at once.
 - **Seed bulk data with `fixtureScope.createMany(collection, items, { concurrency })` or in small
   bounded batches, never an unbounded `Promise.all` over `create`.** A hosted app's API stage takes
@@ -283,6 +286,22 @@ fails with no error to explain it.
   password exactly, and never deletes the account. After `awaitVerification()`: a `code` is typed
   into the confirm screen, `open` is visited with `page.goto`, and `followed` or `confirmed` means
   there is nothing to type, so go straight to sign in.
+- **On a hosted sign-in page, sign up and in with `helpers/hosted-account.ts`, never click-then-fill.**
+  The provider changes its address before it swaps the sign-in form for the sign-up form, and the
+  app's `/sign-in` redirects only after it has loaded, so a fill lands in the old form and
+  `isVisible()` straight after `goto` is false. `signUpOnHostedPage` waits for the sign-up form and
+  returns at the code screen; `confirmOnHostedPage` types a `code` or opens `open`, and types
+  nothing for `confirmed` or `followed`; `signInOnHostedPage` fills the form only if one appears.
+
+  ```ts
+  const account = walkAccount();
+  await page.goto("/sign-in");
+  await signUpOnHostedPage(page, account);
+  await confirmOnHostedPage(page, await awaitVerification());
+  await page.goto("/sign-in");
+  await signInOnHostedPage(page, account, baseURL);
+  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
+  ```
 - `auth.setup.ts` signs in by role and label (the kit's `SignInPage`): a field labelled "Email...", a field
   labelled "Password" and a button named "Sign in". A hosted sign-in (redirect to another host, Cognito managed login, branded from the app's look; the classic UI works too) is signed in there instead. An app
   with no sign-in (no password, no `services.auth`) runs signed out; one with a way in but no recognisable

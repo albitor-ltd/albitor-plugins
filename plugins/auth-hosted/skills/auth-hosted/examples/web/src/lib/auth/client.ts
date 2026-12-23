@@ -44,6 +44,30 @@ export function loginUrl(next?: string | null): string {
 	return next ? `${API_BASE}/auth/login?next=${encodeURIComponent(next)}` : `${API_BASE}/auth/login`;
 }
 
+/** Where the sign-in page notes, per tab, when it last handed the browser to Cognito. */
+export const SIGN_IN_STAMP = 'app.sign-in.at';
+/** How soon a second automatic arrival at sign-in counts as going round in circles. */
+export const SIGN_IN_LOOP_MS = 30_000;
+
+/**
+ * Whether an arrival at /sign-in is a redirect loop, to be stopped. Only an automatic redirect can
+ * loop, and every one of them (the route guard's) carries `next`; a bare /sign-in is a person's. A
+ * clicked link (`navigation` "link") carries `next` too but is a person's: going round a loop always
+ * reloads the document on the way back from Cognito, so it never arrives as a link.
+ */
+export function isSignInLoop(next: string | null, navigation: string, last: number, now: number): boolean {
+	return next !== null && navigation !== 'link' && last > 0 && now - last < SIGN_IN_LOOP_MS;
+}
+
+/** A session was seen, so the last hand-over worked: the next arrival at sign-in is not a loop. */
+export function forgetSignInAttempt(): void {
+	try {
+		sessionStorage.removeItem(SIGN_IN_STAMP);
+	} catch {
+		// No storage: nothing was noted.
+	}
+}
+
 /** The messages the sign-in page shows when the API sent a person back with `?error=<code>`. */
 export const SIGN_IN_ERRORS: Readonly<Record<string, string>> = {
 	denied: 'Sign-in was cancelled or could not be completed.',

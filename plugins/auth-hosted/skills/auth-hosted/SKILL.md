@@ -196,3 +196,16 @@ the API's sign-in with where they were headed, a failed sign-in does not loop, t
 screens render and pass axe, and the Sign out button signs out by fetch and then navigates to Cognito's logout (never a form post answered by a redirect to Cognito: the hosted CSP's `form-action 'self'` blocks it). On a walk against a deployed preview (`ALBITOR_JOURNEY_BASE_URL` or `PLAYWRIGHT_API_ORIGIN` set) it never stubs the identity provider: `/api/auth/login` is observed, not answered, and one test asserts the browser lands on the provider's hosted login page with a form. A stand-in login page is for a local mock boot only. Any spec you add follows the same rule: a stub that stays on a deployed preview hides the real managed login (brand, form, a broken redirect) from every check. It never types into Cognito:
 the suite's `auth.setup.ts` signs in once. The universal `api-auth` floor still applies: declared
 non-public endpoints return `401` unauthenticated.
+
+**The sign-up journey's spec** signs up on the hosted page, so it uses the harness's helpers
+(`web/tests/helpers/hosted-account.ts`; see the `test-playwright` skill) and never clicks "Create an
+account" and fills straight away, nor asks whether the form is visible straight after
+`page.goto("/sign-in")`:
+
+```ts
+await page.goto("/sign-in");
+await signUpOnHostedPage(page, walkAccount());
+await confirmOnHostedPage(page, await awaitVerification()); // types nothing when already confirmed
+await page.goto("/sign-in");
+await signInOnHostedPage(page, walkAccount(), baseURL); // fills the form only if one appears
+```

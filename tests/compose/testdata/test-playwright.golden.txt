@@ -12,6 +12,7 @@ web/tests/helpers/credentials.ts
 web/tests/helpers/display-name.ts
 web/tests/helpers/environment-skip.ts
 web/tests/helpers/fixture-scope.ts
+web/tests/helpers/hosted-account.ts
 web/tests/helpers/hosted-signin.ts
 web/tests/helpers/journey.ts
 web/tests/helpers/local-auth.ts
@@ -38,6 +39,7 @@ web/tests/unit/baseline.test.ts
 web/tests/unit/config.test.ts
 web/tests/unit/environment-skip.test.ts
 web/tests/unit/fixture-scope.test.ts
+web/tests/unit/hosted-account.test.ts
 web/tests/unit/hosted-signin.test.ts
 web/tests/unit/local-auth.test.ts
 web/tests/unit/preview-seed.test.ts
