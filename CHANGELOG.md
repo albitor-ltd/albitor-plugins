@@ -15,6 +15,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   live state: rename only with a `moved` block, and treat a planned destroy or replace of a table,
   bucket, user pool or distribution as a blocker. The modules state minimum
   provider versions; the root and its lock file pin them.
+- `test-playwright` `0.18.0` (Refs albitor-ltd/albitor#5883; tag follows the merge). The sign-in
+  helpers see a refusal on Cognito managed login v2, whose message is a `role="group"` and an
+  assertive announcer with no alert role; before, they waited out the timeout. New
+  `expectWrongPasswordRefused` in `helpers/hosted-account.ts` is a journey spec's wrong-password
+  step, on the hosted page or the app's own form. An existing app keeps the helpers it was seeded
+  with unless a plugin update ports the change into them.
+- `auth-hosted` `0.7.9` (Refs albitor-ltd/albitor#5883; tag follows the merge). The skill points a
+  wrong-password step at that helper.
 - `data-dynamodb` `0.6.1` (Refs albitor-ltd/albitor#5944; tag follows the merge). A platform walk
   no longer changes an ordinary record. Under a fixture scope, `Replace` of one copies it into the
   walk's own row, `Delete` leaves a tombstone, and `Query` drops the ordinary rows the walk has

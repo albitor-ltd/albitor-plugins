@@ -302,6 +302,20 @@ fails with no error to explain it.
   await signInOnHostedPage(page, account, baseURL);
   await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
   ```
+- **A wrong password is refused: use `expectWrongPasswordRefused` from the same file.** Do not write
+  selectors for the provider's page: its error has no alert role. From a signed-out context, it
+  works on the hosted page and on the app's own form, asserts the refusal and that nobody is signed
+  in, and returns what the page says. One try per address: the provider locks an account after several.
+  A hosted page exists only on a deployed app, so there skip it on a local run
+  (`environmentOnlySkip`). `knownAddress` is that of an account the app already has.
+
+  ```ts
+  await page.goto("/sign-in");
+  const known = await expectWrongPasswordRefused(page, knownAddress, baseURL);
+  await page.goto("/sign-in");
+  const unknown = await expectWrongPasswordRefused(page, "nobody@example.invalid", baseURL);
+  expect(unknown).toBe(known);
+  ```
 - `auth.setup.ts` signs in by role and label (the kit's `SignInPage`): a field labelled "Email...", a field
   labelled "Password" and a button named "Sign in". A hosted sign-in (redirect to another host, Cognito managed login, branded from the app's look; the classic UI works too) is signed in there instead. An app
   with no sign-in (no password, no `services.auth`) runs signed out; one with a way in but no recognisable

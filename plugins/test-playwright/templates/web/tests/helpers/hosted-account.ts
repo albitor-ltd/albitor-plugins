@@ -20,7 +20,13 @@ export type HostedAccount = { address: string; password: string };
 const HOSTED_USERNAME = "input[name=username]:visible";
 const HOSTED_PASSWORD = "input[name=password]:visible";
 const HOSTED_SUBMIT = 'button[type="submit"]:visible, input[name="signInSubmitButton"]:visible';
+// The classic hosted UI's two error elements, and an alert. Managed login v2 has no alert role: its
+// refusal is a role="group" and an assertive announcer, which count only with an error's wording.
 const HOSTED_ERROR = '#loginErrorMessage:visible, .errorMessage-customizable:visible, [role="alert"]:visible';
+const HOSTED_V2_ERROR = '[role="group"]:visible, [aria-live="assertive"]:visible';
+const HOSTED_V2_REFUSAL = /^[\s,]*(invalid input:|incorrect username or password)/i;
+// Not a secret: no account has it.
+const WRONG_PASSWORD = "Not-the-password-0!";
 const SIGN_IN_STEP_MS = 5_000;
 // Long enough for a cold start. Each helper extends the test's timeout by its own waits, so a stuck
 // step still fails by naming what it waited for.
@@ -64,12 +70,19 @@ async function signedIn(page: Page, base: string): Promise<boolean> {
 	return res?.status() === 200;
 }
 
-// What the page's alerts say, or "": empty alert regions say nothing.
-async function alertText(page: Page): Promise<string> {
-	const alerts = page.locator(HOSTED_ERROR).filter({ hasText: /\S/ });
-	const said = await alerts.allInnerTexts().catch(() => []);
-	return said.map((text) => text.trim()).join(" / ");
+// What the page's refusals and alerts say, each once: empty regions say nothing, and the v2
+// announcer's leading comma and "Invalid input:" are dropped.
+async function alertTexts(page: Page): Promise<string[]> {
+	const found = page
+		.locator(HOSTED_ERROR)
+		.filter({ hasText: /\S/ })
+		.or(page.locator(HOSTED_V2_ERROR).filter({ hasText: HOSTED_V2_REFUSAL }));
+	const said = await found.allInnerTexts().catch(() => []);
+	const plain = said.map((text) => text.replace(/\s+/g, " ").trim().replace(/^[\s,]*(invalid input:\s*)?/i, ""));
+	return [...new Set(plain.filter(Boolean))];
 }
+
+const alertText = async (page: Page) => (await alertTexts(page)).join(" / ");
 
 // Gives the running test the time a helper's own waits may take, as the walk mailbox does, so a
 // stuck wait ends before the test's timeout and its message is the one reported.
@@ -201,4 +214,50 @@ export async function signInOnHostedPage(page: Page, account: HostedAccount, bas
 		await fillSecret(password, "").catch(() => {});
 		throw err;
 	}
+}
+
+// expectWrongPasswordRefused is a journey spec's "a wrong password is refused" step. Call it from a
+// signed-out context after `page.goto("/sign-in")` or a click on "Sign in": it waits for the
+// sign-in form (the provider's page, or the app's own), submits `address` with a wrong password,
+// asserts that the page refuses it and GET /api/me still answers 401, and returns what the page
+// says, so a spec can compare a known address with an unknown one. One try per address: the
+// provider locks an account after several.
+export async function expectWrongPasswordRefused(page: Page, address: string, baseURL?: string): Promise<string> {
+	const base = appBaseURL(baseURL);
+	allowFor(2);
+	const emailField = page.getByLabel(/^email/i).first();
+	const passwordLabel = page.getByLabel(/^password/i).first();
+	const form = await until(page, "a sign-in form, the provider's or the app's own", async () => {
+		if (await signedIn(page, base)) {
+			throw new Error("the app is already signed in: try a wrong password from a signed-out context");
+		}
+		if (isForeignHost(base, page.url())) {
+			const hosted = (await shows(page, HOSTED_USERNAME)) && (await shows(page, HOSTED_PASSWORD));
+			return hosted && !(await shows(page, CONFIRM_FIELD)) ? "hosted" : undefined;
+		}
+		if (!/^https?:/.test(page.url()) || !isSignInRoute(new URL(page.url()))) return undefined;
+		const own = (await emailField.isVisible()) && (await passwordLabel.isVisible());
+		return own ? "in-app" : undefined;
+	}, base);
+
+	const hosted = form === "hosted";
+	const username = hosted ? page.locator(HOSTED_USERNAME).first() : emailField;
+	const password = hosted ? page.locator(HOSTED_PASSWORD).first() : passwordLabel;
+	const submit = hosted
+		? page.locator(HOSTED_SUBMIT).first()
+		: page.getByRole("button", { name: /^sign in/i }).first();
+	// A banner that was already there is not the refusal.
+	const before = new Set(await alertTexts(page));
+	await username.fill(address, { timeout: SIGN_IN_STEP_MS });
+	await password.fill(WRONG_PASSWORD, { timeout: SIGN_IN_STEP_MS });
+	await submit.click({ timeout: SIGN_IN_STEP_MS });
+	const refusal = await until(page, "the wrong password to be refused", async () => {
+		if (await signedIn(page, base)) throw new Error("the app signed in with a wrong password");
+		return (await alertTexts(page)).filter((text) => !before.has(text)).join(" / ") || undefined;
+	});
+	const me = await page.request.get(new URL("/api/me", base).href);
+	if (me.status() !== 401) {
+		throw new Error(`after a refused password GET /api/me answered ${me.status()}, not 401`);
+	}
+	return refusal;
 }

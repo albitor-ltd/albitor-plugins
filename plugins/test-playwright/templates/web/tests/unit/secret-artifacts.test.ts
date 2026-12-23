@@ -276,7 +276,8 @@ test("fill() prints the password", async ({ page }) => {
 //   late      the callback answers 200 with no cookie; the page its meta refresh lands on sets it
 //   locale    the callback sets nothing; the page its meta refresh lands on sets only locale=en
 //   v2good    as good, but the hosted page is managed login v2 (a button[type=submit])
-//   v2refused as refused, with v2's role=alert banner
+//   v2refused as refused, with v2's role=group message and assertive announcer (no alert role)
+//   v2alert   as refused, with a role=alert banner on the v2 page
 //   inapp     not hosted at all: the app's own form, served on a sibling host (localhost) of the app
 // The app's /api/auth/login sets a transient state cookie in every mode, as auth-hosted does, so
 // "the app has some cookie" is true even when the callback sets none.
@@ -287,13 +288,13 @@ const HOSTED_FORM = (mode: string, error = "") =>
 			`<!doctype html><title>Sign in</title>
 <form method="post" action="/login?mode=${mode}" id="primary-form" novalidate><input type="hidden" name="csrf" value="x">
 <input name="username" type="email" placeholder="name@host.com"><input name="password" type="password" placeholder="Enter password">
-<input type="checkbox" aria-label="Show password">${error}<button type="submit"><span>Sign in</span></button></form>`
+<div role="group"><input type="checkbox" aria-label="Show password"> Show password</div><div aria-live="assertive"></div>${error}<button type="submit"><span>Sign in</span></button></form>`
 		: `<!doctype html><title>Sign in</title>
 <form style="display:none" method="post" action="/login?mode=${mode}"><input name="username"><input name="password" type="password"><input name="signInSubmitButton" type="submit"></form>
 ${error}<form method="post" action="/login?mode=${mode}"><input name="username"><input name="password" type="password"><input name="signInSubmitButton" type="submit" value="Sign in"></form>`;
 
 // A request-derived mode is only ever one of these, never echoed as received.
-const MODES = ["good", "nocookie", "refused", "late", "locale", "inapp", "v2good", "v2refused"] as const;
+const MODES = ["good", "nocookie", "refused", "late", "locale", "inapp", "v2good", "v2refused", "v2alert"] as const;
 const modeOf = (raw: string | null): (typeof MODES)[number] => MODES.find((m) => m === raw) ?? "good";
 
 async function serveHosted(): Promise<{ base: string; close: () => void }> {
@@ -302,12 +303,14 @@ async function serveHosted(): Promise<{ base: string; close: () => void }> {
 		const mode = modeOf(url.searchParams.get("mode"));
 		if (req.method === "POST") {
 			req.resume();
-			if (mode === "refused" || mode === "v2refused") {
+			if (mode === "refused" || mode === "v2refused" || mode === "v2alert") {
 				res.writeHead(200, { "Content-Type": "text/html" });
 				res.end(
 					HOSTED_FORM(
 						mode,
 						mode === "v2refused"
+							? '<div role="group">Invalid input: Incorrect username or password.</div><div aria-live="assertive">, Invalid input: Incorrect username or password.</div>'
+							: mode === "v2alert"
 							? '<div role="alert">Incorrect username or password.</div>'
 							: '<p id="loginErrorMessage">Incorrect username or password.</p>',
 					),
@@ -457,6 +460,13 @@ describe("the hosted sign-in", () => {
 		assert.notEqual(code, 0, `a refused v2 sign-in was meant to fail:\n${log}`);
 		assert.match(log, /Cognito refused the credentials/);
 		assert.ok(Date.now() - started < 25_000, "the refusal was not noticed before the return wait ran out");
+		assert.deepEqual(leaked, [], "the password is in these files");
+	});
+
+	it("notices an alert banner on managed login v2 too", async () => {
+		const { code, log, leaked } = await attempt("v2alert");
+		assert.notEqual(code, 0, `a refused v2 sign-in was meant to fail:\n${log}`);
+		assert.match(log, /Cognito refused the credentials/);
 		assert.deepEqual(leaked, [], "the password is in these files");
 	});
 

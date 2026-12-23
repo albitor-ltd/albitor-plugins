@@ -10,7 +10,12 @@ import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { after, before, beforeEach, describe, it } from "node:test";
 import { chromium, type Browser, type Page } from "@playwright/test";
-import { confirmOnHostedPage, signInOnHostedPage, signUpOnHostedPage } from "../helpers/hosted-account.ts";
+import {
+	confirmOnHostedPage,
+	expectWrongPasswordRefused,
+	signInOnHostedPage,
+	signUpOnHostedPage,
+} from "../helpers/hosted-account.ts";
 
 const account = { address: "walk@walk.example.test", password: "Pw-Stand-in-1234" };
 const DELAY_MS = 600;
@@ -46,6 +51,24 @@ document.addEventListener("click", (event) => {
 const screen_ = document.getElementById("screen");
 </script>`;
 
+// How each page answers a wrong password. v2 is managed login's markup: no alert role. clean is a
+// page that says nothing, with the groups and the empty announcer any page may hold.
+const REFUSED = "Incorrect username or password.";
+const REFUSALS: Record<string, string> = {
+	v2: `<div role="group">Invalid input: ${REFUSED}</div><div aria-live="assertive">, Invalid input: ${REFUSED}</div>`,
+	classic: `<p id="loginErrorMessage">${REFUSED}</p>`,
+	alert: `<div role="alert">${REFUSED}</div>`,
+	clean: `<div role="group">Remember this device</div><div aria-live="assertive"></div>`,
+};
+const refusingPage = (kind: string) => `<form><div role="group"><label>Email address <input name="username" type="email"></label></div>
+<label>Password <input name="password" type="password"></label><button type="submit">Sign in</button></form>
+<div role="group">Keep me signed in</div><div aria-live="assertive"></div><div id="said"></div><script>
+document.querySelector("form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  said.innerHTML = ${JSON.stringify(REFUSALS[kind] ?? "")};
+});
+</script>`;
+
 const listen = (server: Server) =>
 	new Promise<number>((resolve) => server.listen(0, () => resolve((server.address() as AddressInfo).port)));
 
@@ -56,6 +79,10 @@ before(async () => {
 		const session = /(^|; )session=1/.test(req.headers.cookie ?? "");
 		if (url.pathname === "/api/me") {
 			res.writeHead(session ? 200 : 401).end("{}");
+			return;
+		}
+		if (url.pathname === "/sign-in" && /(^|; )inapp=1/.test(req.headers.cookie ?? "")) {
+			res.writeHead(200, { "Content-Type": "text/html" }).end(html(refusingPage("alert")));
 			return;
 		}
 		if (url.pathname === "/api/auth/callback") {
@@ -91,6 +118,10 @@ before(async () => {
 			const wrong = form === "code" && url.searchParams.get("code") === "000000";
 			const next = wrong ? `<div role="alert">${WRONG_CODE}</div>${CODE}` : form === "sign-up" ? CODE : SIGN_IN;
 			res.writeHead(200, { "Content-Type": "text/html" }).end(html(next));
+			return;
+		}
+		if (url.pathname === "/refusing") {
+			res.writeHead(200, { "Content-Type": "text/html" }).end(html(refusingPage(url.searchParams.get("as") ?? "")));
 			return;
 		}
 		res.writeHead(200, { "Content-Type": "text/html" }).end(html(providerPage));
@@ -213,5 +244,34 @@ describe("signInOnHostedPage", () => {
 		withPage(async (page) => {
 			await page.goto("/");
 			await assert.rejects(signInOnHostedPage(page, account, appURL), /waiting for the provider's sign-in form or the app signed in/);
+		}));
+});
+
+describe("expectWrongPasswordRefused", () => {
+	for (const kind of ["v2", "classic", "alert"]) {
+		it(`reads the ${kind} refusal, the same for any address`, () =>
+			withPage(async (page) => {
+				await page.goto(`${providerURL}/refusing?as=${kind}`);
+				assert.equal(await expectWrongPasswordRefused(page, account.address, appURL), REFUSED);
+				await page.goto(`${providerURL}/refusing?as=${kind}`);
+				assert.equal(await expectWrongPasswordRefused(page, "nobody@walk.example.test", appURL), REFUSED);
+			}));
+	}
+
+	it("reads the refusal of the app's own form", () =>
+		withPage(async (page) => {
+			await page.context().addCookies([{ name: "inapp", value: "1", url: appURL }]);
+			await page.goto("/sign-in");
+			assert.equal(await expectWrongPasswordRefused(page, account.address, appURL), REFUSED);
+		}));
+
+	it("does not read a group or an empty announcer as a refusal", () =>
+		withPage(async (page) => {
+			await page.goto(`${providerURL}/refusing?as=clean`);
+			await assert.rejects(expectWrongPasswordRefused(page, account.address, appURL), (err: Error) => {
+				assert.match(err.message, /^timed out waiting for the wrong password to be refused/);
+				assert.doesNotMatch(err.message, /the page says/);
+				return true;
+			});
 		}));
 });
