@@ -32,7 +32,8 @@ It comes from the starter's `web/tests` harness and the harness fixes made while
 - **The sign-up mailbox** (`helpers/mailbox.ts`): how the one sign-up spec reads its confirmation
   email.
 - **Hosted sign-up and sign-in** (`helpers/hosted-account.ts`): for a journey spec on the provider's
-  hosted page. They wait for the form that is really showing before filling it.
+  hosted page. They wait for the form that is really showing before filling it, and
+  `expectWrongPasswordRefused` checks a wrong password is refused, there or on the app's own form.
 - **Fixtures and seed helpers** (`helpers/seed.ts`, `helpers/fixture-scope.ts`): records created
   through the app's own API and deleted again, exactly those and no others. `createMany` seeds with
   4 in flight and `create` retries a 429 or 503 with bounded jittered backoff. `uniqueName` makes a

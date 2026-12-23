@@ -66,10 +66,18 @@ export const HOSTED_RETURN_MS = 30_000;
 const HOSTED_USERNAME = "input[name=username]:visible";
 const HOSTED_PASSWORD = "input[name=password]:visible";
 const HOSTED_SUBMIT = 'button[type="submit"]:visible, input[name="signInSubmitButton"]:visible';
-// What the page shows when it refuses the credentials. The classic UI uses the first two. The v2
-// captures hold no failed sign-in, so the v2 side is the generic alert role its error banner is
-// expected to carry.
+// What the page shows when it refuses the credentials: the classic UI's two elements, or an alert.
+// Managed login v2 has no alert role: its refusal is a role="group" and an assertive announcer,
+// which count only with an error's wording.
 const HOSTED_ERROR = '#loginErrorMessage:visible, .errorMessage-customizable:visible, [role="alert"]:visible';
+const HOSTED_V2_ERROR = '[role="group"]:visible, [aria-live="assertive"]:visible';
+const HOSTED_V2_REFUSAL = /^[\s,]*(invalid input:|incorrect username or password)/i;
+const hostedRefusal = (page: Page) =>
+  page
+    .locator(HOSTED_ERROR)
+    .filter({ hasText: /\S/ })
+    .or(page.locator(HOSTED_V2_ERROR).filter({ hasText: HOSTED_V2_REFUSAL }))
+    .first();
 
 // whereSignInLands waits for /sign-in to settle and says where it landed. THE HOST DECIDES FIRST:
 // on another host than the app's, the page is the identity provider's, and only its own fields
@@ -220,7 +228,7 @@ async function signInHosted(page: Page, base: string, username: string, password
     if (!isForeignHost(base, now.href) && !isAuthPlumbing(now) && !isSignInRoute(now) && leftSignInRoute(appSignInURL, now)) {
       return;
     }
-    if (await page.locator(HOSTED_ERROR).first().isVisible().catch(() => false)) {
+    if (await hostedRefusal(page).isVisible().catch(() => false)) {
       return fail(`Cognito refused the credentials on the hosted page at ${hostedHost}: the demo account's password does not match`);
     }
     if (Date.now() >= deadline) {
