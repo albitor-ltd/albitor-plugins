@@ -128,34 +128,42 @@ as "unknown outcome": read the record before repeating the write.
 ## Walk data: hidden, then expired
 
 A platform walk (the preview and verify checks) drives the deployed app as its own verifier or demo
-account and sends `X-Fixture-Scope: <uuid>` on every call. The store does the rest, so a handler
-needs no code for it:
+account and sends `X-Fixture-Scope: <uuid>` on every call. The rule: **a walk never changes an
+ordinary record; it sees its own changes and nobody else does.** `store.Namespaced` (which
+`store.Open` applies) does this, so a handler needs no code for it:
 
-- A record created under a scope is stamped with `Scope` and `ExpiresAt` (24 hours on,
-  `store.FixtureTTL`). Every other caller sees it as absent: `Get` and a write answer `ErrNotFound`,
-  `Query` skips it. The walk itself sees its own records beside the real ones.
-- **A walk's record never holds a real key.** `store.Namespaced` (which `store.Open` applies) writes
-  every record a scoped caller creates at its sort key plus `#~<scope>`, so the key is the walk's
-  own: a unique key, a reference number or a counter row a walk created cannot make a real user's
-  (or another walk's) `Create` answer `ErrExists`, and the other way round. The marker never shows:
-  `Get`, `Replace`, `Delete` and `Query` take and return the plain sort key. A walk reads its own row
-  first and falls back to the ordinary one, so it still sees and edits real data. A walk's `Query`
-  can list a logical key twice (its own row and the real one). Only a store you build with
-  `NewMemory()` or `NewDynamoDB()` directly skips this: wrap it in `store.Namespaced`.
+- A record a walk creates is stamped with `Scope` and `ExpiresAt` (24 hours on, `store.FixtureTTL`)
+  and stored at its sort key plus `#~<scope>`, so the key is the walk's own: a unique key, a
+  reference number or a counter row a walk created cannot make a real user's (or another walk's)
+  `Create` answer `ErrExists`, and the other way round. Every other caller sees it as absent.
+- A walk reads real records until it changes one. Its `Replace` then makes a copy of its own, at
+  the next revision; its `Delete` leaves a tombstone of its own. The real record is untouched, the
+  walk sees the copy (or nothing), and a later `Create` of a deleted key succeeds.
+- The marker never shows: `Get`, `Create`, `Replace`, `Delete` and `Query` take and return the plain
+  sort key. A walk's `Query` shows each record once and reads once more per real record on the
+  page. Its page can hold fewer than `Limit` records while `NextCursor` is set, so follow the
+  cursor, never the page length. Only a store you build with `NewMemory()` or `NewDynamoDB()`
+  directly skips all this: wrap it in `store.Namespaced`.
+- **Work done outside the walk's request** (a queue consumer, a schedule, a webhook) carries no
+  scope: it reads and writes the real record, not the walk's copy, and does not see a record the
+  walk created. Where a journey depends on the result, do that work in the request.
+- **Some of a walk's own browser traffic carries no scope either**: `page.request`, event streams,
+  redirect hops, page loads and downloads, images, and contexts a spec creates itself. After a
+  walk's edit these see the original record, and what they write is real data. A spec reads back
+  through the app's own page or the `request` fixture.
 - **Keys the app builds itself.** The store namespaces what it writes, nothing else. If the app
   enforces uniqueness another way (a `Query` then a compare on a field, a key kept in a process map,
   a number worked out from a count), a walk meets the real record's value. Put `apikit.FixtureScope(ctx)`
   into that value or key when it is not "" (for example the registration `VE66DDU` becomes
   `VE66DDU` plus the scope), or move the rule onto a `Create` at a key so the store enforces it.
 - **A shared counter** (next reference number, a running total) is one row read and replaced through
-  the store like any other. Keep it that way: a walk then edits the real counter (its `Replace`
-  falls back to the ordinary row, so numbers simply skip) and never holds the real counter's key.
+  the store like any other. Keep it that way: a walk then counts on in its own copy and the real
+  counter does not move.
   Do not `Create` the counter row at start-up from a request: seed it unscoped, or create it when
   absent and treat `ErrExists` as "already there", never as a failure.
 - The table has TTL on `expires_at`, so DynamoDB deletes the rows. A record with no `expires_at` is
   never touched.
-- `Replace` keeps the stored row's scope (it is an update, not a rewrite), so a walk that edits a
-  real record never makes it expire. Never set `Scope` or `ExpiresAt` yourself.
+- Never set `Scope` or `ExpiresAt` yourself.
 - The header is believed only from a platform-seeded account (`identity.Identity.PlatformAccount`:
   a verified platform-domain address, and on auth-cognito also the `platform-seeded` pool group),
   applied by the identity middleware via `apikit.TrustFixtureScope`. Anyone else's header is

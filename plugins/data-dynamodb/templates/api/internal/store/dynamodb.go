@@ -108,7 +108,7 @@ func NewDynamoDB(cfg DynamoDBConfig) (*DynamoDB, error) {
 			Timeout: requestTimeout,
 			// No proxy from the environment: a proxy would see the signed request and the
 			// session token, and a poisoned HTTPS_PROXY would capture them.
-			Transport: &http.Transport{Proxy: nil, ForceAttemptHTTP2: true, MaxIdleConns: 10, IdleConnTimeout: 90 * time.Second, TLSHandshakeTimeout: 10 * time.Second},
+			Transport: &http.Transport{Proxy: nil, ForceAttemptHTTP2: true, MaxIdleConns: 10, MaxIdleConnsPerHost: shadowLookups, IdleConnTimeout: 90 * time.Second, TLSHandshakeTimeout: 10 * time.Second},
 			// A signed request is never replayed elsewhere.
 			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 		},
@@ -254,6 +254,11 @@ func (d *DynamoDB) Get(ctx context.Context, pk, sk string) (Record, error) {
 
 // Create implements Store.
 func (d *DynamoDB) Create(ctx context.Context, r Record) (Record, error) {
+	return d.createAt(ctx, r, 1)
+}
+
+// createAt is Create at a chosen revision (see revCreator).
+func (d *DynamoDB) createAt(ctx context.Context, r Record, rev int64) (Record, error) {
 	if err := checkWrite(r); err != nil {
 		return Record{}, err
 	}
@@ -263,7 +268,7 @@ func (d *DynamoDB) Create(ctx context.Context, r Record) (Record, error) {
 	}
 	err := d.call(ctx, "PutItem", map[string]any{
 		"TableName":                d.table,
-		"Item":                     rowItem(r, 1),
+		"Item":                     rowItem(r, rev),
 		"ConditionExpression":      "attribute_not_exists(#pk)",
 		"ExpressionAttributeNames": map[string]string{"#pk": attrPK},
 	}, nil)
@@ -273,7 +278,7 @@ func (d *DynamoDB) Create(ctx context.Context, r Record) (Record, error) {
 	if err != nil {
 		return Record{}, fmt.Errorf("create: %w", err)
 	}
-	r.Rev = 1
+	r.Rev = rev
 	return clone(r), nil
 }
 
@@ -286,7 +291,7 @@ func (d *DynamoDB) Replace(ctx context.Context, r Record, expectedRev int64) (Re
 		return Record{}, err
 	}
 	// An update, not a put: the stored row's scope and expiry stay as they are
-	// whatever r carries, so a walk that edits a real record never tags it.
+	// whatever r carries.
 	names := map[string]string{"#rev": attrRev, "#data": attrData}
 	values := map[string]attr{
 		":rev":  numAttr(expectedRev),

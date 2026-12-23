@@ -45,6 +45,11 @@ func (m *Memory) Get(ctx context.Context, pk, sk string) (Record, error) {
 
 // Create implements Store.
 func (m *Memory) Create(ctx context.Context, r Record) (Record, error) {
+	return m.createAt(ctx, r, 1)
+}
+
+// createAt is Create at a chosen revision (see revCreator).
+func (m *Memory) createAt(ctx context.Context, r Record, rev int64) (Record, error) {
 	if err := ctx.Err(); err != nil {
 		return Record{}, err
 	}
@@ -60,7 +65,7 @@ func (m *Memory) Create(ctx context.Context, r Record) (Record, error) {
 	if scope := apikit.FixtureScope(ctx); scope != "" {
 		r.Scope, r.ExpiresAt = scope, time.Now().Add(FixtureTTL).Unix()
 	}
-	return m.put(r, 1), nil
+	return m.put(r, rev), nil
 }
 
 // Replace implements Store.

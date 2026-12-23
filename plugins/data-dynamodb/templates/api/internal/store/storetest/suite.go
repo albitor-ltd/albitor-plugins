@@ -52,7 +52,12 @@ func Run(t *testing.T, newStore func(t *testing.T) store.Store) {
 		{"a record written under a fixture scope is hidden from every other caller", caseScopeHidden},
 		{"a walk's record does not hold the ordinary key, and a walk edits and deletes only its own row", caseScopeHeldKey},
 		{"a fixture scope sees its own records and the ordinary ones", caseScopeVisible},
-		{"a replace keeps a record's scope, and a scoped replace never tags an ordinary record", caseScopeReplace},
+		{"a replace keeps a record's scope, and a scoped replace never changes an ordinary record", caseScopeReplace},
+		{"a scoped replace copies an ordinary record only at its revision", caseScopeCopyConflict},
+		{"a scoped delete hides an ordinary record from that walk alone", caseScopeDelete},
+		{"a scoped create succeeds over the walk's delete", caseScopeRecreate},
+		{"a scoped query shows each record once, as the walk left it, across pages", caseScopeQueryCopies},
+		{"concurrent scoped replaces of an ordinary record admit exactly one", caseScopeConcurrentReplace},
 		{"concurrent creates at one key admit exactly one", caseConcurrentCreate},
 		{"concurrent replaces at one revision admit exactly one", caseConcurrentReplace},
 	}
@@ -601,16 +606,243 @@ func caseScopeReplace(t *testing.T, s store.Store) {
 	if _, err := s.Get(ctx(t), pk, "walk"); !errors.Is(err, store.ErrNotFound) {
 		t.Fatalf("after the replace an ordinary caller got %v, want ErrNotFound", err)
 	}
-	// A walk editing a real record leaves it a real record: it must not start to expire.
+	// A walk editing a real record edits a copy of its own: the real one is untouched.
 	real := mustCreate(t, s, pk, "real", `{"v":1}`)
 	edited, err := s.Replace(under(t, walkA), rec(pk, "real", `{"v":2}`), real.Rev)
-	if err != nil || edited.Scope != "" || edited.ExpiresAt != 0 {
-		t.Fatalf("scoped replace of a real record = %+v %v, want it still unscoped", edited, err)
+	if err != nil || edited.SK != "real" || edited.Scope != walkA || edited.ExpiresAt <= time.Now().Unix() || edited.Rev != 2 {
+		t.Fatalf("scoped replace of a real record = %+v %v, want the walk's expiring copy at revision 2", edited, err)
 	}
-	got, err := s.Get(ctx(t), pk, "real")
-	if err != nil || got.Scope != "" || string(got.Data) != `{"v":2}` {
-		t.Fatalf("real record = %+v %v, want visible and unscoped", got, err)
+	for name, c := range others(t) {
+		got, err := s.Get(c, pk, "real")
+		if err != nil || got.Scope != "" || got.ExpiresAt != 0 || got.Rev != 1 || string(got.Data) != `{"v":1}` {
+			t.Fatalf("%s: real record = %+v %v, want it unchanged", name, got, err)
+		}
 	}
+	if got, err := s.Get(under(t, walkA), pk, "real"); err != nil || string(got.Data) != `{"v":2}` || got.Rev != 2 || got.SK != "real" {
+		t.Fatalf("the walk reads %+v %v, want its copy", got, err)
+	}
+	// The copy is what the walk replaces from now on; the revision read before it is stale.
+	if _, err := s.Replace(under(t, walkA), rec(pk, "real", `{"v":8}`), real.Rev); !errors.Is(err, store.ErrConflict) {
+		t.Fatalf("replace at the revision from before the copy = %v, want ErrConflict", err)
+	}
+	again, err = s.Replace(under(t, walkA), rec(pk, "real", `{"v":3}`), edited.Rev)
+	if err != nil || again.Rev != 3 || string(again.Data) != `{"v":3}` {
+		t.Fatalf("second replace of the copy = %+v %v", again, err)
+	}
+	if got, _ := s.Get(ctx(t), pk, "real"); got.Rev != 1 || string(got.Data) != `{"v":1}` {
+		t.Fatalf("real record = %+v, want it unchanged", got)
+	}
+}
+
+// others are the callers who must never see what walk A does.
+func others(t *testing.T) map[string]context.Context {
+	return map[string]context.Context{"an ordinary caller": ctx(t), "another walk": under(t, walkB)}
+}
+
+// unchanged fails unless every caller but walk A reads data at revision 1.
+func unchanged(t *testing.T, s store.Store, pk, sk, data string) {
+	t.Helper()
+	for name, c := range others(t) {
+		got, err := s.Get(c, pk, sk)
+		if err != nil || got.Rev != 1 || string(got.Data) != data {
+			t.Fatalf("%s: get %s = %s rev %d %v, want %s at revision 1", name, sk, got.Data, got.Rev, err, data)
+		}
+		page, err := s.Query(c, store.Query{PK: pk, SKPrefix: sk, Limit: 10})
+		if err != nil || len(page.Items) != 1 || string(page.Items[0].Data) != data {
+			t.Fatalf("%s: query %s = %v %v, want the one unchanged record", name, sk, skOf(page.Items), err)
+		}
+	}
+}
+
+func caseScopeCopyConflict(t *testing.T, s store.Store) {
+	pk := partition(t, "scope-conflict")
+	mustCreate(t, s, pk, "a", `{"v":1}`)
+	if _, err := s.Replace(under(t, walkA), rec(pk, "a", `{"v":2}`), 7); !errors.Is(err, store.ErrConflict) {
+		t.Fatalf("scoped replace at the wrong revision = %v, want ErrConflict", err)
+	}
+	if _, err := s.Replace(under(t, walkA), rec(pk, "a", `{"v":2}`), 0); !errors.Is(err, store.ErrInvalid) {
+		t.Fatalf("scoped replace at revision 0 = %v, want ErrInvalid", err)
+	}
+	if _, err := s.Replace(under(t, walkA), rec(pk, "none", `{}`), 1); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("scoped replace of nothing = %v, want ErrNotFound", err)
+	}
+	if got, err := s.Get(under(t, walkA), pk, "a"); err != nil || got.Scope != "" {
+		t.Fatalf("after refused replaces the walk reads %+v %v, want the ordinary record", got, err)
+	}
+}
+
+func caseScopeDelete(t *testing.T, s store.Store) {
+	pk := partition(t, "scope-delete")
+	// plain has no copy when the walk deletes it; copied has one.
+	for _, sk := range []string{"plain", "copied", "forced"} {
+		mustCreate(t, s, pk, sk, `{"v":1}`)
+	}
+	walk := under(t, walkA)
+	if err := s.Delete(walk, pk, "plain", 5); !errors.Is(err, store.ErrConflict) {
+		t.Fatalf("scoped delete at the wrong revision = %v, want ErrConflict", err)
+	}
+	if err := s.Delete(walk, pk, "plain", 1); err != nil {
+		t.Fatalf("scoped delete = %v", err)
+	}
+	copied, err := s.Replace(walk, rec(pk, "copied", `{"v":2}`), 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Delete(walk, pk, "copied", 1); !errors.Is(err, store.ErrConflict) {
+		t.Fatalf("delete of the copy at a stale revision = %v, want ErrConflict", err)
+	}
+	if err := s.Delete(walk, pk, "copied", copied.Rev); err != nil {
+		t.Fatalf("delete of the copy = %v", err)
+	}
+	if err := s.Delete(walk, pk, "forced", 0); err != nil {
+		t.Fatalf("unconditional scoped delete = %v", err)
+	}
+	for _, sk := range []string{"plain", "copied", "forced"} {
+		if _, err := s.Get(walk, pk, sk); !errors.Is(err, store.ErrNotFound) {
+			t.Fatalf("the walk still reads %s: %v", sk, err)
+		}
+		for _, rev := range []int64{1, 2, 3} {
+			if _, err := s.Replace(walk, rec(pk, sk, `{"v":9}`), rev); !errors.Is(err, store.ErrNotFound) {
+				t.Fatalf("replace of deleted %s at %d = %v, want ErrNotFound", sk, rev, err)
+			}
+			if err := s.Delete(walk, pk, sk, rev); !errors.Is(err, store.ErrNotFound) {
+				t.Fatalf("second delete of %s at %d = %v, want ErrNotFound", sk, rev, err)
+			}
+		}
+		if err := s.Delete(walk, pk, sk, 0); err != nil {
+			t.Fatalf("second unconditional delete of %s = %v, want nil", sk, err)
+		}
+		unchanged(t, s, pk, sk, `{"v":1}`)
+	}
+	page, err := s.Query(walk, store.Query{PK: pk, Limit: 10})
+	if err != nil || page.Items == nil || len(page.Items) != 0 || page.NextCursor != "" {
+		t.Fatalf("the walk's query = %v %v, want an empty page", skOf(page.Items), err)
+	}
+}
+
+func caseScopeRecreate(t *testing.T, s store.Store) {
+	pk := partition(t, "scope-recreate")
+	mustCreate(t, s, pk, "a", `{"v":1}`)
+	walk := under(t, walkA)
+	for round := range 2 {
+		if err := s.Delete(walk, pk, "a", 0); err != nil {
+			t.Fatal(err)
+		}
+		made, err := s.Create(walk, rec(pk, "a", `{"v":2}`))
+		if err != nil || made.Rev != 1 || made.SK != "a" || made.Scope != walkA {
+			t.Fatalf("round %d: create after delete = %+v %v, want the walk's record at revision 1", round, made, err)
+		}
+		if _, err := s.Create(walk, rec(pk, "a", `{"v":3}`)); !errors.Is(err, store.ErrExists) {
+			t.Fatalf("round %d: second create = %v, want ErrExists", round, err)
+		}
+		page, err := s.Query(walk, store.Query{PK: pk, Limit: 10})
+		if err != nil || len(page.Items) != 1 || string(page.Items[0].Data) != `{"v":2}` {
+			t.Fatalf("round %d: query = %v %v, want the new record alone", round, skOf(page.Items), err)
+		}
+	}
+	// Deleting the re-created record does not bring the ordinary one back.
+	if err := s.Delete(walk, pk, "a", 1); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Get(walk, pk, "a"); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("after deleting the re-created record the walk reads %v, want ErrNotFound", err)
+	}
+	unchanged(t, s, pk, "a", `{"v":1}`)
+}
+
+// walkPages reads a whole partition under c, failing on an empty page that claims more follows.
+func walkPages(t *testing.T, s store.Store, c context.Context, q store.Query) []string {
+	t.Helper()
+	var seen []string
+	for range 50 {
+		page, err := s.Query(c, q)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(page.Items) > q.Limit || (len(page.Items) == 0 && page.NextCursor != "") {
+			t.Fatalf("limit %d: page of %d with cursor %q", q.Limit, len(page.Items), page.NextCursor)
+		}
+		for _, r := range page.Items {
+			seen = append(seen, r.SK+"="+string(r.Data))
+		}
+		if q.Cursor = page.NextCursor; q.Cursor == "" {
+			return seen
+		}
+	}
+	t.Fatal("paging does not terminate")
+	return nil
+}
+
+func caseScopeQueryCopies(t *testing.T, s store.Store) {
+	pk := partition(t, "scope-query")
+	for _, sk := range []string{"a", "b", "c", "d", "e"} {
+		mustCreate(t, s, pk, sk, `"pending"`)
+	}
+	walk := under(t, walkA)
+	for _, sk := range []string{"a", "c"} {
+		if _, err := s.Replace(walk, rec(pk, sk, `"done"`), 1); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, sk := range []string{"b", "d"} {
+		if err := s.Delete(walk, pk, sk, 1); err != nil {
+			t.Fatal(err)
+		}
+	}
+	want := []string{`a="done"`, `c="done"`, `e="pending"`}
+	reversed := []string{want[2], want[1], want[0]}
+	ordinary := []string{`a="pending"`, `b="pending"`, `c="pending"`, `d="pending"`, `e="pending"`}
+	// Every limit, so a record and the walk's row for it land on different pages.
+	for limit := 1; limit <= 6; limit++ {
+		if got := walkPages(t, s, walk, store.Query{PK: pk, Limit: limit}); !sameStrings(got, want) {
+			t.Fatalf("limit %d: the walk sees %v, want %v", limit, got, want)
+		}
+		if got := walkPages(t, s, walk, store.Query{PK: pk, Limit: limit, Reverse: true}); !sameStrings(got, reversed) {
+			t.Fatalf("limit %d reversed: the walk sees %v, want %v", limit, got, reversed)
+		}
+		for name, c := range others(t) {
+			if got := walkPages(t, s, c, store.Query{PK: pk, Limit: limit}); !sameStrings(got, ordinary) {
+				t.Fatalf("limit %d: %s sees %v, want %v", limit, name, got, ordinary)
+			}
+		}
+	}
+	// An index kept as rows of its own: the walk moves one from pending to done.
+	index := partition(t, "scope-index")
+	mustCreate(t, s, index, "pending#1", `1`)
+	if err := s.Delete(walk, index, "pending#1", 0); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Create(walk, rec(index, "done#1", `1`)); err != nil {
+		t.Fatal(err)
+	}
+	if got := walkPages(t, s, walk, store.Query{PK: index, SKPrefix: "pending#", Limit: 10}); len(got) != 0 {
+		t.Fatalf("the walk's pending index = %v, want empty", got)
+	}
+	if got := walkPages(t, s, ctx(t), store.Query{PK: index, Limit: 10}); !sameStrings(got, []string{"pending#1=1"}) {
+		t.Fatalf("the ordinary index = %v, want it unchanged", got)
+	}
+}
+
+func caseScopeConcurrentReplace(t *testing.T, s store.Store) {
+	pk := partition(t, "scope-race")
+	mustCreate(t, s, pk, "a", `{"v":0}`)
+	errs := race(8, func(i int) error {
+		_, err := s.Replace(under(t, walkA), rec(pk, "a", fmt.Sprintf(`{"v":%d}`, i+1)), 1)
+		return err
+	})
+	won := 0
+	for _, err := range errs {
+		switch {
+		case err == nil:
+			won++
+		case !errors.Is(err, store.ErrConflict):
+			t.Errorf("a losing replace = %v, want ErrConflict", err)
+		}
+	}
+	if won != 1 {
+		t.Fatalf("%d replaces won at revision 1, want exactly 1", won)
+	}
+	unchanged(t, s, pk, "a", `{"v":0}`)
 }
 
 // A walk's record does not occupy the ordinary key: the same logical key is free for a real user and
@@ -646,7 +878,8 @@ func caseScopeHeldKey(t *testing.T, s store.Store) {
 	if err != nil || string(got.Data) != `{"v":1}` || got.Rev != 1 || got.SK != "walk" {
 		t.Fatalf("the walk's record = %+v err %v, want it untouched under the plain sort key", got, err)
 	}
-	// The walk edits and deletes its own row, not the ordinary one that shares the key.
+	// The walk edits and deletes its own row, not the ordinary one that shares the key, and the
+	// ordinary one does not show through afterwards.
 	real := mustCreate(t, s, pk, "walk", `{"v":2}`)
 	if r, err := s.Replace(under(t, walkA), rec(pk, "walk", `{"v":3}`), 1); err != nil || r.SK != "walk" || r.Rev != 2 {
 		t.Fatalf("walk replace = %+v %v", r, err)
@@ -657,7 +890,8 @@ func caseScopeHeldKey(t *testing.T, s store.Store) {
 	if err := s.Delete(under(t, walkA), pk, "walk", 2); err != nil {
 		t.Fatal(err)
 	}
-	if got, err := s.Get(under(t, walkA), pk, "walk"); err != nil || string(got.Data) != `{"v":2}` {
-		t.Fatalf("after the walk deleted its own row it sees %s %v, want the ordinary one", got.Data, err)
+	if got, err := s.Get(under(t, walkA), pk, "walk"); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("after the walk deleted the record it sees %s %v, want ErrNotFound", got.Data, err)
 	}
+	unchanged(t, s, pk, "walk", `{"v":2}`)
 }
