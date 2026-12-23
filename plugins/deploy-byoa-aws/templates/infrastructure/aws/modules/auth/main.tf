@@ -1,4 +1,4 @@
-# The user pool behind services.auth, shaped for the auth-cognito plugin's API: it signs people in
+# The user pool behind services.auth, shaped for the app's sign-in API: it signs people in
 # with the email address as the username (USER_PASSWORD_AUTH from a public client, so the browser
 # never calls Cognito), verifies the ID and access tokens against the pool's JWKS, and reads
 # cognito:groups. The posture (private or public) and the declared public routes change nothing in
@@ -28,14 +28,14 @@ resource "aws_cognito_user_pool" "this" {
     }
   }
 
-  # The auth-cognito API lowercases the email it signs in with, so the pool must not tell
+  # The API lowercases the email it signs in with, so the pool must not tell
   # Ada@x.com from ada@x.com. Immutable once the pool exists.
   username_configuration {
     case_sensitive = false
   }
 
   # invite_only: the public SignUp call is refused, so accounts are created by an administrator
-  # (the deploy seeds the platform accounts, and the invite workflow adds people; see the README).
+  # (the deploy seeds the platform accounts, and invitations add people).
   admin_create_user_config {
     allow_admin_create_user_only = var.sign_up == "invite_only"
 
@@ -75,7 +75,7 @@ resource "aws_cognito_user_pool" "this" {
 }
 
 # A public client with no secret: nothing server-side could keep one from a browser-facing flow.
-# PreventUserExistenceErrors is required by the auth-cognito plugin, which cannot set it: without
+# PreventUserExistenceErrors is required by the sign-in API, which cannot set it: without
 # it Cognito tells an attacker which email addresses have accounts.
 resource "aws_cognito_user_pool_client" "this" {
   name         = "${var.name_prefix}-app"
@@ -116,7 +116,7 @@ resource "aws_cognito_user_group" "user_admin" {
 }
 
 # The group the deploy's seed puts the platform's own accounts in (the verifier, the demo account
-# and each role's account). The auth-cognito API exempts them from a signup_domains list by this
+# and each role's account). The API exempts them from a signup_domains list by this
 # membership, never by their address. Only an administrator's IAM call adds anyone to a group, and
 # the app's People screen adds to its two fixed groups alone. The name is reserved: var.groups
 # refuses it, so an app's own role can never share it.

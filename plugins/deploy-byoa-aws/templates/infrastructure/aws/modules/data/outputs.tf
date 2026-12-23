@@ -9,6 +9,6 @@ output "table_arns" {
 }
 
 output "table_env" {
-  description = "The environment the function is handed: ALBITOR_TABLE_<LOGICAL_NAME> is the AWS table name, the variable the data-dynamodb store reads."
+  description = "The environment the function is handed: ALBITOR_TABLE_<LOGICAL_NAME> is the AWS table name, the variable the app's DynamoDB store reads."
   value       = { for k, t in aws_dynamodb_table.this : "ALBITOR_TABLE_${upper(replace(k, "-", "_"))}" => t.name }
 }

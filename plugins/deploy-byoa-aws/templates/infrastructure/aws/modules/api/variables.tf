@@ -1,5 +1,5 @@
 variable "name_prefix" {
-  description = "Prefix for every AWS name the module derives, such as plantrain-preview."
+  description = "Prefix for every AWS name the module derives, such as my-app-preview."
   type        = string
 
   validation {
@@ -84,7 +84,7 @@ variable "table_arns" {
 }
 
 variable "secrets_parameter_prefix" {
-  description = "SSM path prefix the function may read its secrets under, such as /albitor/apps/plantrain/secrets/. Empty grants nothing and sets no environment variable."
+  description = "SSM path prefix the function may read its secrets under, such as /albitor/apps/my-app/secrets/. Empty grants nothing and sets no environment variable."
   type        = string
   default     = ""
 

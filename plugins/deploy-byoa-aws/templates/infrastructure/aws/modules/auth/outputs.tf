@@ -1,5 +1,5 @@
 locals {
-  # The reserved pool group of the platform's seeded accounts; the auth-cognito API names it too
+  # The reserved pool group of the platform's seeded accounts; the API names it too
   # (platformSeededGroup), and var.groups refuses it.
   seeded_group = "platform-seeded"
 
@@ -39,7 +39,7 @@ output "admin_group" {
 }
 
 output "seeded_group" {
-  description = "The reserved group of the platform's seeded accounts, which the auth-cognito API exempts from a signup_domains list. The deploy's seed script adds each fixture account to it."
+  description = "The reserved group of the platform's seeded accounts, which the API exempts from a signup_domains list. The deploy's seed script adds each fixture account to it."
   value       = aws_cognito_user_group.seeded.name
 }
 
@@ -54,7 +54,7 @@ output "invite_only" {
 }
 
 output "env" {
-  description = "The environment the function is handed: AUTH_USER_POOL_ID, AUTH_CLIENT_ID, AUTH_SIGN_UP (invite_only or open: which API actions answer) and AUTH_ADMIN_GROUP (the app's admin role) and AUTH_USER_ADMIN_GROUPS (the groups that may administer people, comma-joined; empty in open) and AUTH_USER_ADMIN_GROUP (the first of them, for an app deployed before the list), AUTH_SIGNUP_DOMAINS (services.auth.signup_domains, comma-joined; empty means no limit), AUTH_POSTURE (private or public) and, with public routes, AUTH_PUBLIC_ROUTES (services.auth.public_routes as written, comma-joined) and AUTH_PUBLIC_BODY_MAX (the byte cap on a public write body), which the auth-cognito plugin reads (Lambda sets AWS_REGION itself)."
+  description = "The environment the function is handed: AUTH_USER_POOL_ID, AUTH_CLIENT_ID, AUTH_SIGN_UP (invite_only or open: which API actions answer) and AUTH_ADMIN_GROUP (the app's admin role) and AUTH_USER_ADMIN_GROUPS (the groups that may administer people, comma-joined; empty in open) and AUTH_USER_ADMIN_GROUP (the first of them, for an app deployed before the list), AUTH_SIGNUP_DOMAINS (services.auth.signup_domains, comma-joined; empty means no limit), AUTH_POSTURE (private or public) and, with public routes, AUTH_PUBLIC_ROUTES (services.auth.public_routes as written, comma-joined) and AUTH_PUBLIC_BODY_MAX (the byte cap on a public write body), which the API reads (Lambda sets AWS_REGION itself)."
   value = merge(
     {
       AUTH_USER_POOL_ID      = aws_cognito_user_pool.this.id

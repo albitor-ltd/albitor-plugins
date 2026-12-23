@@ -1,9 +1,12 @@
 # Starting point (deploy-byoa-aws): the stack, written once from the manifest. It is yours from here
 # on: change what the stack builds here and in terraform.tfvars, and keep the manifest in step.
 #
-# The resources live in versioned modules, fetched at the plugin release this file was rendered
-# from (?ref=). The stack reads the manifest itself at plan time: nothing here is generated per
-# app, so the same file renders every app and a manifest edit is the whole change.
+# The resources live in the modules under modules/, which are yours too. The stack reads the
+# manifest itself at plan time: nothing here is generated per app, so the same file renders every
+# app and a manifest edit is the whole change.
+#
+# A resource's address (module and resource names, count and for_each keys) is what ties it to the
+# live state. Rename or move one only with a `moved` block, and read the plan before applying it.
 
 locals {
   manifest_file = coalesce(var.manifest_path, join("/", [path.root, "../..", "albitor.yaml"]))
@@ -152,7 +155,7 @@ resource "terraform_data" "manifest" {
 }
 
 module "data" {
-  source = "git::https://github.com/albitor-ltd/albitor-plugins.git//plugins/deploy-byoa-aws/modules/data?ref=deploy-byoa-aws/v0.16.0"
+  source = "./modules/data"
 
   name_prefix         = local.name_prefix
   tables              = local.tables
@@ -160,7 +163,7 @@ module "data" {
 }
 
 module "auth" {
-  source = "git::https://github.com/albitor-ltd/albitor-plugins.git//plugins/deploy-byoa-aws/modules/auth?ref=deploy-byoa-aws/v0.16.0"
+  source = "./modules/auth"
   count  = local.auth == null ? 0 : 1
 
   name_prefix         = local.name_prefix
@@ -178,7 +181,7 @@ module "auth" {
 }
 
 module "api" {
-  source = "git::https://github.com/albitor-ltd/albitor-plugins.git//plugins/deploy-byoa-aws/modules/api?ref=deploy-byoa-aws/v0.16.0"
+  source = "./modules/api"
   count  = local.http == null ? 0 : 1
 
   name_prefix = local.name_prefix
@@ -206,7 +209,7 @@ module "api" {
 # (through the role the account owner granted) and this function applies it to the pool. It needs a
 # pool and the secrets segment; without either there is nothing to write to or from.
 module "user_requests" {
-  source = "git::https://github.com/albitor-ltd/albitor-plugins.git//plugins/deploy-byoa-aws/modules/user-requests?ref=deploy-byoa-aws/v0.16.0"
+  source = "./modules/user-requests"
   count  = local.auth != null && local.secrets_parameter_prefix != "" ? 1 : 0
 
   name_prefix              = local.name_prefix
@@ -220,7 +223,7 @@ module "user_requests" {
 }
 
 module "site" {
-  source = "git::https://github.com/albitor-ltd/albitor-plugins.git//plugins/deploy-byoa-aws/modules/site?ref=deploy-byoa-aws/v0.16.0"
+  source = "./modules/site"
   count  = local.site == null ? 0 : 1
 
   providers = {
@@ -246,7 +249,7 @@ module "site" {
 }
 
 module "alarms" {
-  source = "git::https://github.com/albitor-ltd/albitor-plugins.git//plugins/deploy-byoa-aws/modules/alarms?ref=deploy-byoa-aws/v0.16.0"
+  source = "./modules/alarms"
 
   name_prefix   = local.name_prefix
   api_enabled   = local.http != null

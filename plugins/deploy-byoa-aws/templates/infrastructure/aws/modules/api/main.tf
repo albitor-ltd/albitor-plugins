@@ -55,7 +55,7 @@ resource "aws_iam_role_policy_attachment" "logs" {
   policy_arn = "arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
 }
 
-# The data-dynamodb store reads and writes items and queries one partition; it never scans, so the
+# The app's DynamoDB store reads and writes items and queries one partition; it never scans, so the
 # role cannot. Index ARNs are named so an index can be queried, nothing else is granted.
 data "aws_iam_policy_document" "tables" {
   count = length(var.table_arns) == 0 ? 0 : 1
