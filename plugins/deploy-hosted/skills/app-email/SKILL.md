@@ -117,9 +117,13 @@ res, err := mail.Send(ctx, "order-receipt", order.Email, email.Vars{
 | `409 idempotency_key_reused`, `409 idempotency_in_progress`, `409 idempotency_replay_unavailable` | The key was already used for a different request, the first send is still running, or its answer is no longer held | Skip and log. `ForEvent` hashes the event with the template and address, so a reused key means the same event was sent with different values: name the event for what it mails. Do not retry with another key, which could mail twice |
 | `400`, `5xx`, a network failure | A request shape bug or an outage | A fault: log the error text and correlation id, and answer an opaque 500 only if the mail was the point of the request |
 
-A mail is a side effect, not the request. Send it after the work it reports has succeeded, and a
-failure to send must not undo it or turn a successful request into an error; log the outcome and
-return.
+A mail is a side effect, not the request. Send it after the work it reports has succeeded; a
+failed send never undoes that work or turns the request into an error. The handler logs the outcome
+and returns it to the screen as `sent`, `invited` or `not_sent`. `not_sent` covers `suppressed`, any
+error, and no send at all, such as a repeat request that returned an existing row. On every screen,
+not only invitations, say that an email was sent, or that someone was emailed or told, only when
+this request's send answered `sent` or `invited`. Otherwise say what was saved and that no email
+was sent. A schedule or queue job records the outcome, and never records `not_sent` as sent.
 
 ## Invitations
 
@@ -189,9 +193,9 @@ address.
 
 The app's tests do not call the gateway. `email.Sender` takes a `Caller` (the gateway client's
 `Call`), so fake it as the example's tests do, and cover the paths the app owns: a send that is
-`suppressed` still lets the request succeed, a refusal is logged and not retried, and a mail is
-sent once when the handler runs twice (`ForEvent`). The Notifications API depends on a small
-`PreferenceStore` interface for the same reason.
+`suppressed` still lets the request succeed and the response says `not_sent`, a refusal is logged
+and not retried, and a mail is sent once when the handler runs twice (`ForEvent`). The
+Notifications API depends on a small `PreferenceStore` interface for the same reason.
 
 For an invitation that grants something, invite an address with no account, then make that person's
 first signed-in request with no invitation link or id (`identity.With` sets who they are) and assert

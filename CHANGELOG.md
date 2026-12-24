@@ -8,6 +8,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ### Changed
 
+- `deploy-hosted` `0.11.3` (Refs albitor-ltd/albitor#6023; tag follows the merge). The `app-email`
+  skill now has a handler return each send's outcome to the screen as `sent`, `invited` or
+  `not_sent`, and a screen say an email was sent only for `sent` or `invited`. A schedule or queue
+  job never records `not_sent` as sent. An existing app keeps its own code unless a change build
+  ports this into it.
 - `deploy-hosted` `0.11.2` (Refs albitor-ltd/albitor#5961; tag follows the merge). The `app-email`
   skill no longer says mail reaches an `invited` person once they join: the fixed invitation carries
   only the app's home address. An invitation that grants anything is stored against the address and
