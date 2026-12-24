@@ -233,7 +233,6 @@ func TestAuthCognitoFillsTheGuardAndDeclaresServicesAuth(t *testing.T) {
 		"web/src/routes/(auth)/confirm/+page.svelte",
 		"web/src/routes/(auth)/reset/+page.svelte",
 		"web/src/routes/(auth)/change-password/+page.svelte",
-		"web/src/routes/(auth)/change-password/nav.ts",
 		"web/src/routes/(auth)/delete-account/+page.svelte",
 		"web/src/routes/(auth)/people/+page.svelte",
 		"web/tests/journeys/sign-in.spec.ts",
@@ -512,5 +511,33 @@ func TestAuthCognitoShipsSelfServiceAccountDeletion(t *testing.T) {
 	}
 	if !strings.Contains(read("web/tests/journeys/sign-in.spec.ts"), "delete-account") {
 		t.Error("the sign-in journey must cover the delete-account screen")
+	}
+}
+
+// TestAuthAccountPageIsReachedFromAccountBar: with an empty nav (a hub or no shell) a page that
+// registers only through nav.ts cannot be reached by clicking, so the account area links to it, the
+// example ships no nav.ts for it and the journey clicks the link (albitor-plugins#385).
+func TestAuthAccountPageIsReachedFromAccountBar(t *testing.T) {
+	for name, route := range map[string]string{"auth-hosted": "account", "auth-cognito": "change-password"} {
+		ex := exampleDir(t, name)
+		read := func(rel string) string {
+			b, err := os.ReadFile(filepath.Join(ex, filepath.FromSlash(rel)))
+			if err != nil {
+				t.Fatal(err)
+			}
+			return string(b)
+		}
+		bar := read("web/src/lib/shell/AccountBar.svelte")
+		for _, want := range []string{`href="/` + route + `"`, `data-testid="account-link"`, "'/src/routes/" + route + "/+page.svelte'"} {
+			if !strings.Contains(bar, want) {
+				t.Errorf("%s: AccountBar.svelte is missing %q", name, want)
+			}
+		}
+		if _, err := os.Stat(filepath.Join(ex, "web", "src", "routes", "(auth)", route, "nav.ts")); err == nil {
+			t.Errorf("%s: %s must not ship a nav.ts: the account area is the page's one home", name, route)
+		}
+		if !strings.Contains(read("web/tests/journeys/sign-in.spec.ts"), `getByTestId("account-link").click()`) {
+			t.Errorf("%s: the sign-in journey must open the page by clicking", name)
+		}
 	}
 }

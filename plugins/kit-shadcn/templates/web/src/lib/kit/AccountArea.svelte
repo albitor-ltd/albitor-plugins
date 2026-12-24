@@ -4,9 +4,14 @@
 
        {#snippet account()}
          <AccountArea name={user.name} theme={theme} onthemechange={setTheme}
-                      saveStatus={status} onsignout={signOut} />
+                      saveStatus={status} />
        {/snippet}
        <AppShell {nav} {path} {account}>...</AppShell>
+
+     An app with an auth plugin keeps the plugin's AccountBar for Sign out, Sign in and Sign up, and
+     the account link: use this only for theme and save status, passing neither `accountHref` nor
+     `onsignout`. Only where the auth supplies no AccountBar does it carry them: `onsignout`, and
+     `accountHref` for the account page the app really ships (`accountLabel` renames the link).
 
      Each control draws only when its prop is given, so an app with no theme switch or no autosave
      shows neither. `saveStatus` is a polite live region ('saving', 'saved', 'error', or 'idle' for
@@ -19,13 +24,14 @@
 </script>
 
 <script lang="ts">
-	import type { Component } from 'svelte';
+	import { getContext, type Component } from 'svelte';
 	import Check from '@lucide/svelte/icons/check';
 	import LoaderCircle from '@lucide/svelte/icons/loader-circle';
 	import LogOut from '@lucide/svelte/icons/log-out';
 	import Moon from '@lucide/svelte/icons/moon';
 	import Sun from '@lucide/svelte/icons/sun';
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
+	import UserRound from '@lucide/svelte/icons/user-round';
 	import Icon from './Icon.svelte';
 
 	type Glyph = Component<{ size?: number | string; class?: string }>;
@@ -35,6 +41,8 @@
 		theme,
 		onthemechange,
 		saveStatus = 'idle',
+		accountHref,
+		accountLabel = 'Account',
 		onsignout
 	}: {
 		/** The signed-in person's display name, drawn before the controls. */
@@ -43,9 +51,15 @@
 		theme?: 'light' | 'dark';
 		onthemechange?: (next: 'light' | 'dark') => void;
 		saveStatus?: SaveStatus;
+		/** The account page; draws a link to it. Give it only when the app has that page. */
+		accountHref?: string;
+		accountLabel?: string;
 		/** Draws Sign out. */
 		onsignout?: () => void;
 	} = $props();
+
+	// AppShell shares the current path; outside it no link is marked current.
+	const path = getContext<(() => string) | undefined>('kit:path');
 
 	const words: Record<Exclude<SaveStatus, 'idle'>, string> = {
 		saving: 'Saving',
@@ -78,6 +92,17 @@
 			<Icon icon={theme === 'dark' ? Moon : Sun} size={18} />
 			<span class="label">Dark theme</span>
 		</button>
+	{/if}
+	{#if accountHref}
+		<a
+			class="control"
+			href={accountHref}
+			aria-current={path?.() === accountHref ? 'page' : undefined}
+			data-testid="account-link"
+		>
+			<Icon icon={UserRound} size={18} />
+			<span class="label">{accountLabel}</span>
+		</a>
 	{/if}
 	{#if onsignout}
 		<button type="button" class="control" onclick={onsignout}>
@@ -134,6 +159,7 @@
 		border: var(--border-width) solid var(--border);
 		border-radius: var(--radius);
 		cursor: pointer;
+		text-decoration: none;
 		transition: background-color var(--motion-duration) var(--motion-ease);
 	}
 	.control:hover {

@@ -161,7 +161,10 @@ journey.describe("signed in", () => {
       }),
     );
 
-    await page.goto("/account");
+    // By clicking, not by address: the link must be there whatever the app's navigation is.
+    await page.goto("/");
+    await page.getByTestId("account-link").click();
+    await expect(page).toHaveURL(/\/account$/);
     await expect(page.getByRole("heading", { level: 1, name: "Your account" })).toBeVisible();
     await expect(page.getByRole("heading", { level: 2, name: "Delete your account" })).toBeVisible();
     await expect(page.getByTestId("account-email")).toContainText("@");

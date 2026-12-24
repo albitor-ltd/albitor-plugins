@@ -1,5 +1,4 @@
-<!-- The person's account, and the way
-     to delete it. Its nav.ts puts "Account" in the nav; delete nav.ts to take it out. -->
+<!-- The person's account, and the way to delete it. AccountBar links here, so it needs no nav.ts. -->
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { onMount } from 'svelte';

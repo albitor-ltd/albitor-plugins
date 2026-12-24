@@ -127,7 +127,6 @@ func TestAuthHostedFillsTheGuardAndDeclaresServicesAuth(t *testing.T) {
 		"web/src/routes/(auth)/sign-in/+page.svelte",
 		"web/src/routes/(auth)/not-allowed/+page.svelte",
 		"web/src/routes/(auth)/account/+page.svelte",
-		"web/src/routes/(auth)/account/nav.ts",
 		"web/src/routes/(auth)/account/delete/+page.svelte",
 		"web/tests/journeys/sign-in.spec.ts",
 	})
