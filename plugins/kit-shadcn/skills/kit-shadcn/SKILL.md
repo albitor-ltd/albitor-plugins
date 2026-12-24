@@ -110,10 +110,7 @@ them.
 
 With an empty `nav`, pages registered through `nav.ts` cannot be reached by clicking. Link each one
 (settings, a People screen) from the hub or a page linked from it, and keep the account page linked
-from the account area below (the auth plugin's `AccountBar`, or `AccountArea`'s `accountHref`). Use
-one or the other, never both, so Sign out and the account link are drawn once: when `AccountArea`
-carries them, remove `AccountBar` from the root layout (its `onsignout` does what `AccountBar`'s Sign
-out did); an app that keeps `AccountBar` gives `AccountArea` neither `accountHref` nor `onsignout`.
+from the account area below.
 
 `aria-current="page"` is on the current link and never on More (the button says "(current page is in
 More)" in words), targets are 44px and the bar pads for the home indicator. `references/patterns.md`
@@ -121,9 +118,17 @@ has the rules behind it.
 
 ### The account area: Sign out, theme and save status have one home
 
-`AppShell`'s `account` snippet is the header's right-hand end, on desktop and on a phone. Account,
-theme and save controls live there and nowhere else: not in a page body, a footer, a settings card
-standing in for them or a floating corner. `AccountArea` is the designed content for it:
+`AppShell`'s `account` snippet is the header's right-hand end, on desktop and on a phone. Theme and
+save controls live there and nowhere else: not in a page body, a footer, a settings card standing in
+for them or a floating corner.
+
+**An app with an auth plugin keeps the plugin's `AccountBar`** for Sign out, Sign in and Sign up, and
+the account link (where the root layout renders it, or moved whole into this snippet). It uses
+`AccountArea`, if at all, only for theme and save status, and passes it neither `accountHref` nor
+`onsignout`. `AccountArea` carries Sign out and the account link only in an app whose auth supplies
+no `AccountBar`.
+
+`AccountArea` is the designed content for the snippet:
 
 ```svelte
 <script lang="ts">
@@ -132,18 +137,16 @@ standing in for them or a floating corner. `AccountArea` is the designed content
 </script>
 
 {#snippet account()}
-	<AccountArea
-		name={user.name} {theme} onthemechange={setTheme} {saveStatus}
-		accountHref="/account" onsignout={signOut}
-	/>
+	<AccountArea name={user.name} {theme} onthemechange={setTheme} {saveStatus} />
 {/snippet}
 
 <AppShell {nav} {path} {account} title="Example app">{@render children()}</AppShell>
 ```
 
 Each control draws only when its prop is given, so an app with no theme switch or no autosave shows
-neither. `accountHref` is the page the app's auth really ships: `/account` as above, or
-`/change-password` with `accountLabel="Change password"`; leave it out if there is none. `saveStatus` (`idle`, `saving`, `saved`, `error`) is a polite
+neither. Where there is no `AccountBar`, add `onsignout={signOut}`, and `accountHref` for the account
+page the app really ships (`accountLabel` renames the link from "Account"); leave it out if there is
+none. `saveStatus` (`idle`, `saving`, `saved`, `error`) is a polite
 live region and always says its state in words. The controls are 44px targets; below 48rem the labels and the name collapse to
 icons (the accessible names stay) so the header stays one row beside the Menu button. A tab-bar
 phone has no Menu button and the account area sits beside the title instead (as the `phoneNav`

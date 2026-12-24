@@ -4,12 +4,14 @@
 
        {#snippet account()}
          <AccountArea name={user.name} theme={theme} onthemechange={setTheme}
-                      saveStatus={status} accountHref="/account" onsignout={signOut} />
+                      saveStatus={status} />
        {/snippet}
        <AppShell {nav} {path} {account}>...</AppShell>
 
-     `accountHref` is the page the app's auth really ships: /account, or /change-password with
-     accountLabel="Change password". Leave it out if there is none.
+     An app with an auth plugin keeps the plugin's AccountBar for Sign out, Sign in and Sign up, and
+     the account link: use this only for theme and save status, passing neither `accountHref` nor
+     `onsignout`. Only where the auth supplies no AccountBar does it carry them: `onsignout`, and
+     `accountHref` for the account page the app really ships (`accountLabel` renames the link).
 
      Each control draws only when its prop is given, so an app with no theme switch or no autosave
      shows neither. `saveStatus` is a polite live region ('saving', 'saved', 'error', or 'idle' for
