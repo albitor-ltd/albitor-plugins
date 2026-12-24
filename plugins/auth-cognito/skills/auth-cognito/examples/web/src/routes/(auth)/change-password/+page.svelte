@@ -1,6 +1,6 @@
 <!-- A signed-in person changes their own password
-     (both sign-up modes). Keep the data-testid values. Its nav.ts puts "Change password" in the
-     nav; delete nav.ts to take it out. -->
+     (both sign-up modes). Keep the data-testid values. AccountBar links here, so it needs no
+     nav.ts. -->
 <script lang="ts">
 	import { tick } from 'svelte';
 	import { onMount } from 'svelte';

@@ -280,7 +280,9 @@ journey.describe("signed in through the local issuer", () => {
   });
 
   journey("a signed-in person can reach the change-password screen, and People is not offered in an open app", async ({ page }) => {
-    await page.goto("/change-password");
+    // By clicking, not by address: the link must be there whatever the app's navigation is.
+    await page.goto("/");
+    await page.getByTestId("account-link").click();
     await expect(page.getByRole("heading", { level: 1, name: "Change password" })).toBeVisible();
     await expect(page.getByTestId("change-password-form")).toBeVisible();
     await expectNoA11yViolations(page);
