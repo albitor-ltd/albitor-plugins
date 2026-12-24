@@ -57,12 +57,15 @@
 # manages it. An open app with no such group has nobody to seed (owner_status=skipped_open).
 #
 # An owner who already exists never has a password they chose touched (a redeploy must not reset
-# it); only their group membership is re-ensured, which is idempotent. In open mode anyone may have
-# registered the owner's address first, so admin-get-user decides:
-#   CONFIRMED, FORCE_CHANGE_PASSWORD, RESET_REQUIRED  groups only (owner_status=exists)
+# it), with one exception below; their group membership is re-ensured, which is idempotent. In open
+# mode anyone may have registered the owner's address first, so admin-get-user decides:
+#   CONFIRMED, RESET_REQUIRED  groups only (owner_status=exists)
+#   FORCE_CHANGE_PASSWORD  email_verified=true is set again (a run that stopped after replacing the
+#                password left it unset), then groups (owner_status=exists)
 #   UNCONFIRMED  nobody has proved they own the address, so the password on the account is replaced
-#                with the owner's temporary one, then email_verified=true is set, BEFORE any group
-#                (owner_status=seeded)
+#                with the owner's temporary one. Groups are added only if the account then reads
+#                FORCE_CHANGE_PASSWORD, after email_verified=true (owner_status=seeded); otherwise a
+#                warning and no group (owner_status=absent)
 #   anything else, or a deploy role refused admin-get-user  a warning and no group
 #                (owner_status=absent). A refused admin-update-user-attributes is only a warning.
 # A missing parameter is a loud skip (owner_status=absent), never a failure. The temporary password
@@ -323,11 +326,25 @@ add_owner_to_groups() {
   done
 }
 
+# mark_owner_verified <email>: a deploy role refused the call is only warned about.
+mark_owner_verified() {
+  local update_out
+  if ! update_out="$(aws cognito-idp admin-update-user-attributes --user-pool-id "$pool_id" \
+    --username "$1" --user-attributes Name=email_verified,Value=true 2>&1)"; then
+    if ! grep -q 'AccessDenied' <<<"$update_out"; then
+      printf '%s\n' "$update_out" >&2
+      echo "::error::could not mark the owner's address verified in ${pool_id}" >&2
+      return 1
+    fi
+    echo "::warning title=owner-email-unverified::the deploy role may not call cognito-idp:AdminUpdateUserAttributes on ${pool_id}, so the owner's address stays unverified"
+  fi
+}
+
 # existing_open_owner <email> <temporary password>: an open app's owner address already has an
 # account. Self sign-up is on, so who holds its password is known only once the address is confirmed.
 # See the header.
 existing_open_owner() {
-  local email="$1" password="$2" account_status update_out
+  local email="$1" password="$2" account_status
   if ! account_status="$(aws cognito-idp admin-get-user --user-pool-id "$pool_id" --username "$email" \
     --query UserStatus --output text 2>"$read_err")"; then
     if grep -q 'AccessDenied' "$read_err"; then
@@ -341,6 +358,9 @@ existing_open_owner() {
   fi
   case "$account_status" in
     CONFIRMED | FORCE_CHANGE_PASSWORD | RESET_REQUIRED)
+      if [ "$account_status" = "FORCE_CHANGE_PASSWORD" ]; then
+        mark_owner_verified "$email" || return 1
+      fi
       echo "the owner already exists: leaving their password alone"
       add_owner_to_groups "$email" || return 1
       owner_status="exists"
@@ -374,15 +394,16 @@ json.dump({
   fi
   rm -f "$payload"
   payload=""
-  if ! update_out="$(aws cognito-idp admin-update-user-attributes --user-pool-id "$pool_id" \
-    --username "$email" --user-attributes Name=email_verified,Value=true 2>&1)"; then
-    if ! grep -q 'AccessDenied' <<<"$update_out"; then
-      printf '%s\n' "$update_out" >&2
-      echo "::error::could not mark the owner's address verified in ${pool_id}" >&2
-      return 1
-    fi
-    echo "::warning title=owner-email-unverified::the deploy role may not call cognito-idp:AdminUpdateUserAttributes on ${pool_id}, so the owner's address stays unverified"
+  # AWS does not say what a temporary password does to an UNCONFIRMED account, so look.
+  account_status="$(aws cognito-idp admin-get-user --user-pool-id "$pool_id" --username "$email" \
+    --query UserStatus --output text 2>"$read_err")" || account_status=""
+  if [ "$account_status" != "FORCE_CHANGE_PASSWORD" ]; then
+    cat "$read_err" >&2
+    echo "::warning title=owner-not-added::the owner's unconfirmed account in ${pool_id} did not move to FORCE_CHANGE_PASSWORD when its password was replaced, so it was given no group. Remove that account and redeploy"
+    owner_status="absent"
+    return 0
   fi
+  mark_owner_verified "$email" || return 1
   add_owner_to_groups "$email" || return 1
   owner_status="seeded"
   echo "the owner's unconfirmed account in ${pool_id} now holds their temporary password"

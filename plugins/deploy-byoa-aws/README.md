@@ -151,13 +151,15 @@ who started the build is the app's first person. The platform writes `ALBITOR_OW
 `ALBITOR_OWNER_TEMP_PASSWORD` to the secret store and shows the password once; the seed creates the
 owner with `MessageAction SUPPRESS`, `email_verified=true`, that temporary password (the account
 sits in `FORCE_CHANGE_PASSWORD`) and puts them in the admin group and in every user-admin group. An
-owner who exists never has a password they chose touched, so a redeploy cannot reset one; only their
-group memberships are re-ensured. In `open` mode somebody may have registered the owner's address
-first, so the seed reads the account with `admin-get-user`: confirmed accounts (`CONFIRMED`,
-`FORCE_CHANGE_PASSWORD`, `RESET_REQUIRED`) only get the groups; an `UNCONFIRMED` one has its password
-replaced with the owner's temporary one and its address marked verified before any group is added; any
-other state gets a warning and no group. The deploy role needs `cognito-idp:AdminGetUser` for that
-read (without it the deploy warns and leaves the groups alone, `owner_status=absent`) and
+owner who exists never has a password they chose touched, so a redeploy cannot reset one, with one
+exception: in `open` mode the password of an unconfirmed sign-up at the owner's address is replaced,
+because nobody has proved they own the address. There the seed reads the account with
+`admin-get-user`: `CONFIRMED` and `RESET_REQUIRED` accounts only get the groups;
+`FORCE_CHANGE_PASSWORD` ones also have the address marked verified; an `UNCONFIRMED` one has its
+password replaced with the owner's temporary one and gets the groups only if it then reads
+`FORCE_CHANGE_PASSWORD`, otherwise a warning and `owner_status=absent`; any other state gets a
+warning and no group. The deploy role needs `cognito-idp:AdminGetUser` for those reads (without it
+the deploy warns and leaves the groups alone, `owner_status=absent`) and
 `cognito-idp:AdminUpdateUserAttributes` to mark the address verified (without it only a warning).
 Missing parameters are a warning and `owner_status=absent`, never a failure. `owner_status`
 (`seeded|exists|absent|skipped_open`) is a separate output and a separate, additive key on the
