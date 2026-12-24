@@ -108,7 +108,7 @@ res, err := mail.Send(ctx, "order-receipt", order.Email, email.Vars{
 
 | Answer | What it means | The app does |
 | --- | --- | --- |
-| `Disposition: sent` | A member got the mail | Nothing more |
+| `Disposition: sent` | A member got the mail | Nothing more to send |
 | `Disposition: invited` | The person is not a member yet, so the platform's fixed invitation went instead. It carries the app's home address only: not your template, its values or its link, and it is not sent again after they join | Treat it as done. Whatever the mail was meant to give them must reach them without it (see Invitations) |
 | `Disposition: suppressed` | **Not an error.** The person turned this optional mail off, never agreed to this consent mail, the owner has not confirmed the template yet, or it is members-only and they are not a member. An unconfirmed template is reported this way, with no separate signal | Log it at info (`Send` does) and carry on. Never send again, never "fix" it by switching a preference on for them |
 | `404 unknown_template` | Declared, but the platform holds no copy yet | `email.Classify` says skip: log once, carry on |
@@ -117,13 +117,24 @@ res, err := mail.Send(ctx, "order-receipt", order.Email, email.Vars{
 | `409 idempotency_key_reused`, `409 idempotency_in_progress`, `409 idempotency_replay_unavailable` | The key was already used for a different request, the first send is still running, or its answer is no longer held | Skip and log. `ForEvent` hashes the event with the template and address, so a reused key means the same event was sent with different values: name the event for what it mails. Do not retry with another key, which could mail twice |
 | `400`, `5xx`, a network failure | A request shape bug or an outage | A fault: log the error text and correlation id, and answer an opaque 500 only if the mail was the point of the request |
 
-A mail is a side effect, not the request. Send it after the work it reports has succeeded; a
-failed send never undoes that work or turns the request into an error. The handler logs the outcome
-and returns it to the screen as `sent`, `invited` or `not_sent`. `not_sent` covers `suppressed`, any
-error, and no send at all, such as a repeat request that returned an existing row. On every screen,
-not only invitations, say that an email was sent, or that someone was emailed or told, only when
-this request's send answered `sent` or `invited`. Otherwise say what was saved and that no email
-was sent. A schedule or queue job records the outcome, and never records `not_sent` as sent.
+A mail is a side effect, not the request. Send it after the work it reports has succeeded, and a
+failure to send must not undo it or turn a successful request into an error. Log the outcome and
+return it with the response, so that no screen claims a mail this request did not send:
+
+| Outcome | When | The screen may say |
+| --- | --- | --- |
+| `sent` | `Disposition: sent` | An email was sent |
+| `invited` | `Disposition: invited` | An invitation to join was sent, and nothing about the mail you asked for |
+| `not_sent` | `Disposition: suppressed`, or a refusal: any `4xx` except an `idempotency_*` code, or an error with an `AWSCode` | What was saved, and that no email was sent |
+| `unknown` | Any other error, an `idempotency_*` code, or a repeat request that made no send | What was saved, and nothing about email |
+
+- This holds on every screen that says someone was emailed, told or notified, not only
+  invitations. Never write such a sentence as fixed text.
+- Return the outcome only when the mail goes to the person signed in, or the caller manages the
+  people they mail (an inviter, an organiser). Anywhere else, such as a public form, it would show
+  who has an account: give the same response and screen whatever the answer, and say nothing about
+  email.
+- A schedule or queue job records the same outcome, and a later screen reads that record.
 
 ## Invitations
 
