@@ -108,7 +108,7 @@ res, err := mail.Send(ctx, "order-receipt", order.Email, email.Vars{
 
 | Answer | What it means | The app does |
 | --- | --- | --- |
-| `Disposition: sent` | A member got the mail | Nothing more |
+| `Disposition: sent` | A member got the mail | Nothing more to send |
 | `Disposition: invited` | The person is not a member yet, so the platform's fixed invitation went instead. It carries the app's home address only: not your template, its values or its link, and it is not sent again after they join | Treat it as done. Whatever the mail was meant to give them must reach them without it (see Invitations) |
 | `Disposition: suppressed` | **Not an error.** The person turned this optional mail off, never agreed to this consent mail, the owner has not confirmed the template yet, or it is members-only and they are not a member. An unconfirmed template is reported this way, with no separate signal | Log it at info (`Send` does) and carry on. Never send again, never "fix" it by switching a preference on for them |
 | `404 unknown_template` | Declared, but the platform holds no copy yet | `email.Classify` says skip: log once, carry on |
@@ -118,8 +118,24 @@ res, err := mail.Send(ctx, "order-receipt", order.Email, email.Vars{
 | `400`, `5xx`, a network failure | A request shape bug or an outage | A fault: log the error text and correlation id, and answer an opaque 500 only if the mail was the point of the request |
 
 A mail is a side effect, not the request. Send it after the work it reports has succeeded, and a
-failure to send must not undo it or turn a successful request into an error; log the outcome and
-return.
+failure to send must not undo it or turn a successful request into an error. Log the outcome and
+return it where the caller may see it (below), so that no screen claims a mail this request did not
+send:
+
+| Outcome | When | The screen may say |
+| --- | --- | --- |
+| `sent` | `Disposition: sent` | An email was sent |
+| `invited` | `Disposition: invited` | An invitation to join was sent, and nothing about the mail you asked for |
+| `not_sent` | `Disposition: suppressed`, or a refusal: any `4xx` except an `idempotency_*` code, or an error with an `AWSCode` | What was saved, and that no email was sent |
+| `unknown` | Any other error, an `idempotency_*` code, or a repeat request that made no send | What was saved, and nothing about email |
+
+- This holds on every screen that says someone was emailed, told or notified, not only
+  invitations. Never write such a sentence as fixed text.
+- Return the outcome only when the mail goes to the person signed in, or the caller manages the
+  people they mail (an inviter, an organiser). Anywhere else, such as a public form, it would show
+  who has an account: give the same response and screen whatever the answer, and say nothing about
+  email.
+- A schedule or queue job records the same outcome, and a later screen reads that record.
 
 ## Invitations
 
@@ -189,9 +205,11 @@ address.
 
 The app's tests do not call the gateway. `email.Sender` takes a `Caller` (the gateway client's
 `Call`), so fake it as the example's tests do, and cover the paths the app owns: a send that is
-`suppressed` still lets the request succeed, a refusal is logged and not retried, and a mail is
-sent once when the handler runs twice (`ForEvent`). The Notifications API depends on a small
-`PreferenceStore` interface for the same reason.
+`suppressed` still lets the request succeed, and where the caller may see the outcome the response
+says `not_sent` (a public form answers exactly as it does for a sent one; a job records `not_sent`),
+a refusal is logged and not retried, and a mail is sent once when the handler runs twice
+(`ForEvent`). The Notifications API depends on a small `PreferenceStore` interface for the same
+reason.
 
 For an invitation that grants something, invite an address with no account, then make that person's
 first signed-in request with no invitation link or id (`identity.With` sets who they are) and assert
