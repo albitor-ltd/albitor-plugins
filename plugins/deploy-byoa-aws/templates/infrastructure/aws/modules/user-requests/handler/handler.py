@@ -15,10 +15,11 @@ Request payload (JSON, contract version 1):
   group             invite only, optional: a group the app declares
   temporary_password
                     invite_only apps: the password to set (no email is sent). Open apps: absent,
-                    the pool emails its own. recover_owner: the new temporary password.
+                    the pool emails its own. recover_owner: the new temporary password, in either mode.
 
 recover_owner takes no address: the account it acts on is the one named by the
-ALBITOR_OWNER_EMAIL parameter in the same store.
+ALBITOR_OWNER_EMAIL parameter in the same store. It works in both sign-up modes: an owner seeded
+with a temporary password has no other way back once it expires.
 
 A request older than REQUEST_TTL_SECONDS, by requested_at and by the parameter's own
 LastModifiedDate (a write that was retried late carries an old requested_at), is refused.
@@ -158,8 +159,6 @@ def _invite(cfg, req, idp):
 
 
 def _recover_owner(cfg, req, ssm, idp):
-    if not cfg["invite_only"]:
-        raise Refused("this app lets anyone register; the owner recovers with Forgot your password")
     password = req.get("temporary_password")
     if not _valid_password(password):
         raise Refused("the request carries no temporary password")

@@ -43,19 +43,33 @@
 # and never a seed_status, which keeps its three-account vocabulary. Auth@2's signInAs reads the same
 # password, from outside the checkout, to sign in as the role (test-playwright, helpers/auth-v2.ts).
 #
-# The owner (invite_only only, <sign-up> = invite_only). The platform user who started the build is
-# the app's first person: a real account, not a fixture. The platform writes their address and a
-# one-time temporary password beside the other secrets,
+# The owner (<sign-up> = invite_only, or open with an <admin-group> or <user-admin-groups>). The
+# platform user who started the build is the app's first person: a real account, not a fixture. The
+# platform writes their address and a one-time temporary password beside the other secrets,
 #   /albitor/apps/<secrets segment>/secrets/ALBITOR_OWNER_EMAIL
 #   /albitor/apps/<secrets segment>/secrets/ALBITOR_OWNER_TEMP_PASSWORD
 # and shows the temporary password to the owner once. This creates the owner when absent, with
 # MessageAction SUPPRESS (no auth email is ever sent), email_verified=true, that temporary password
 # (so the account sits in FORCE_CHANGE_PASSWORD and the owner chooses their own on first sign-in)
-# and the admin group. An owner who already exists never has their password touched (a redeploy
-# must not reset one they chose); only their admin-group membership is re-ensured, which is idempotent. A missing parameter is a loud skip (owner_status=absent), never a failure.
-# The temporary password reaches Cognito through a 0600 request file, never argv. In open mode
-# nothing is seeded (owner_status=skipped_open); the owner joins the admin group and, to use the
-# People screen, every group in <user-admin-groups>, comma-separated (the admin group, if it is one, still takes the demo and verifier accounts; no other account is put in the rest); anyone may register. A <sign-up> of "" (an older
+# and the admin group, plus every group in <user-admin-groups>, comma-separated (the admin group, if
+# it is one, still takes the demo and verifier accounts; no other account is put in the rest). An
+# open app needs this too: its first sign-up never becomes an admin, so without the seed nobody
+# manages it. An open app with no such group has nobody to seed (owner_status=skipped_open).
+#
+# An owner who already exists never has a password they chose touched (a redeploy must not reset
+# it), with one exception below; their group membership is re-ensured, which is idempotent. In open
+# mode anyone may have registered the owner's address first, so admin-get-user decides:
+#   CONFIRMED, RESET_REQUIRED  groups only (owner_status=exists)
+#   FORCE_CHANGE_PASSWORD  email_verified=true is set again (a run that stopped after replacing the
+#                password left it unset), then groups (owner_status=exists)
+#   UNCONFIRMED  nobody has proved they own the address, so the password on the account is replaced
+#                with the owner's temporary one. Groups are added only if the account then reads
+#                FORCE_CHANGE_PASSWORD, after email_verified=true (owner_status=seeded); otherwise a
+#                warning and no group (owner_status=absent)
+#   anything else, or a deploy role refused admin-get-user  a warning and no group
+#                (owner_status=absent). A refused admin-update-user-attributes is only a warning.
+# A missing parameter is a loud skip (owner_status=absent), never a failure. The temporary password
+# reaches Cognito through a 0600 request file, never argv. A <sign-up> of "" (an older
 # caller) seeds no owner and writes no owner_status. The platform's second verifier, verifier-b,
 # is seeded like the verifier (permanent password) from
 #   /albitor/apps/<secrets segment>/secrets/ALBITOR_VERIFIER_B_ACCOUNT_PASSWORD
@@ -312,10 +326,93 @@ add_owner_to_groups() {
   done
 }
 
+# mark_owner_verified <email>: a deploy role refused the call is only warned about.
+mark_owner_verified() {
+  local update_out
+  if ! update_out="$(aws cognito-idp admin-update-user-attributes --user-pool-id "$pool_id" \
+    --username "$1" --user-attributes Name=email_verified,Value=true 2>&1)"; then
+    if ! grep -q 'AccessDenied' <<<"$update_out"; then
+      printf '%s\n' "$update_out" >&2
+      echo "::error::could not mark the owner's address verified in ${pool_id}" >&2
+      return 1
+    fi
+    echo "::warning title=owner-email-unverified::the deploy role may not call cognito-idp:AdminUpdateUserAttributes on ${pool_id}, so the owner's address stays unverified"
+  fi
+}
+
+# existing_open_owner <email> <temporary password>: an open app's owner address already has an
+# account. Self sign-up is on, so who holds its password is known only once the address is confirmed.
+# See the header.
+existing_open_owner() {
+  local email="$1" password="$2" account_status
+  if ! account_status="$(aws cognito-idp admin-get-user --user-pool-id "$pool_id" --username "$email" \
+    --query UserStatus --output text 2>"$read_err")"; then
+    if grep -q 'AccessDenied' "$read_err"; then
+      echo "::warning title=owner-not-added::the owner's address already has an account and the deploy role may not call cognito-idp:AdminGetUser on ${pool_id}, so the seed did not change its groups. Allow that call and redeploy"
+      owner_status="absent"
+      return 0
+    fi
+    cat "$read_err" >&2
+    echo "::error::could not read the owner's account in ${pool_id}" >&2
+    return 1
+  fi
+  case "$account_status" in
+    CONFIRMED | FORCE_CHANGE_PASSWORD | RESET_REQUIRED)
+      if [ "$account_status" = "FORCE_CHANGE_PASSWORD" ]; then
+        mark_owner_verified "$email" || return 1
+      fi
+      echo "the owner already exists: leaving their password alone"
+      add_owner_to_groups "$email" || return 1
+      owner_status="exists"
+      return 0
+      ;;
+    UNCONFIRMED) ;;
+    *)
+      echo "::warning title=owner-not-added::the owner's account in ${pool_id} is in a state the seed does not add to a group. Remove that account and redeploy"
+      owner_status="absent"
+      return 0
+      ;;
+  esac
+
+  payload="$(mktemp)"
+  chmod 600 "$payload"
+  if ! SEED_POOL_ID="$pool_id" SEED_USERNAME="$email" SEED_PASSWORD="$password" \
+    python3 -c 'import json, os, sys
+pw = os.environ["SEED_PASSWORD"]
+json.dump({
+    "UserPoolId": os.environ["SEED_POOL_ID"],
+    "Username": os.environ["SEED_USERNAME"],
+    "Password": pw,
+    "Permanent": False,
+}, open(sys.argv[1], "w"))' "$payload"; then
+    echo "::error::could not write the set-password request" >&2
+    return 1
+  fi
+  if ! aws cognito-idp admin-set-user-password --cli-input-json "file://${payload}" >/dev/null; then
+    echo "::error::could not replace the password of the unconfirmed owner account in ${pool_id}" >&2
+    return 1
+  fi
+  rm -f "$payload"
+  payload=""
+  # AWS does not say what a temporary password does to an UNCONFIRMED account, so look.
+  account_status="$(aws cognito-idp admin-get-user --user-pool-id "$pool_id" --username "$email" \
+    --query UserStatus --output text 2>"$read_err")" || account_status=""
+  if [ "$account_status" != "FORCE_CHANGE_PASSWORD" ]; then
+    cat "$read_err" >&2
+    echo "::warning title=owner-not-added::the owner's unconfirmed account in ${pool_id} did not move to FORCE_CHANGE_PASSWORD when its password was replaced, so it was given no group. Remove that account and redeploy"
+    owner_status="absent"
+    return 0
+  fi
+  mark_owner_verified "$email" || return 1
+  add_owner_to_groups "$email" || return 1
+  owner_status="seeded"
+  echo "the owner's unconfirmed account in ${pool_id} now holds their temporary password"
+}
+
 # seed_owner: see the header for the contract.
 seed_owner() {
   local email password create_out
-  if [ "$sign_up" != "invite_only" ]; then
+  if [ "$sign_up" = "open" ] && [ -z "$admin_group" ] && [ "${#user_admin_groups[@]}" -eq 0 ]; then
     owner_status="skipped_open"
     return 0
   fi
@@ -355,6 +452,10 @@ json.dump({
     rm -f "$payload"
     payload=""
     if grep -q 'UsernameExistsException' <<<"$create_out"; then
+      if [ "$sign_up" = "open" ]; then
+        existing_open_owner "$email" "$password"
+        return
+      fi
       echo "the owner already exists: leaving their password alone"
       owner_status="exists"
       # Group membership is idempotent and touches no password, so an owner whose first run died

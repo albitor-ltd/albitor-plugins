@@ -49,7 +49,7 @@ output "auth_admin_group" {
 }
 
 output "auth_sign_up" {
-  description = "services.auth.sign_up as the pool was built (invite_only or open), empty when the manifest declares no services.auth. The deploy's seed creates the owner only in invite_only."
+  description = "services.auth.sign_up as the pool was built (invite_only or open), empty when the manifest declares no services.auth. The deploy's seed creates the owner in invite_only, and in open when there is an admin group."
   value       = try(module.auth[0].invite_only ? "invite_only" : "open", "")
 }
 

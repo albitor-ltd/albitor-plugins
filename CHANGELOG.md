@@ -8,6 +8,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ### Changed
 
+- `deploy-byoa-aws` `0.18.0` (Refs albitor-ltd/albitor#5877; tag follows the merge). An open
+  sign-up app with an admin group now gets its first manager: the deploy seed creates the owner with
+  a temporary password, as it does when invite-only. If the address was already registered but never
+  confirmed, its password is replaced before any group is added. Owner recovery now works in open
+  mode. Release together with the platform change, platform first. An app locked to an older version
+  still skips the owner on open sign-up until its plugins are updated.
 - `deploy-hosted` `0.11.2` (Refs albitor-ltd/albitor#5961; tag follows the merge). The `app-email`
   skill no longer says mail reaches an `invited` person once they join: the fixed invitation carries
   only the app's home address. An invitation that grants anything is stored against the address and

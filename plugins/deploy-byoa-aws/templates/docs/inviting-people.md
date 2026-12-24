@@ -53,4 +53,11 @@ passwords are held in the app's secret store, not in this repository. Do not add
 ## If the app lets anyone register
 
 With `sign_up: open` anyone with an email address can create an account and confirm it with a code
-emailed to them, and there is no People screen. The owner is not seeded in this mode.
+emailed to them, and there is no People screen.
+
+If the app has roles, your own account is still made for you, in the role that manages people,
+because nobody who registers gets that role by themselves. The platform shows you its temporary
+password once, as described above. If you had already signed up with your address and confirmed it,
+keep using your own password: the account is only given the role. If you lose the temporary password
+or it expires (after 7 days), ask the platform for owner recovery. An app with no roles has no owner
+account: register like anyone else.

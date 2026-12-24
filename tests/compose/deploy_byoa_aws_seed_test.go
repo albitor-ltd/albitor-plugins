@@ -16,6 +16,10 @@ import (
 //	denied/<name>  the parameter read fails with AccessDenied
 //	users          usernames that already exist in the pool, one per line
 //	status/<user>  admin-get-user's UserStatus for a user (a missing file is UserNotFoundException)
+//	denied/get-user, denied/update-user  that call fails with AccessDenied
+//	broken/update-user  that call fails with another error
+//	stays-unconfirmed  a temporary password leaves an UNCONFIRMED user as it is; without it the user
+//	               moves to FORCE_CHANGE_PASSWORD
 //
 //	groups         admin-add-user-to-group appends "<user> <group>" lines to this file
 //	seeded         the same for the reserved platform-seeded group, kept apart so "who is in which
@@ -45,8 +49,13 @@ case "$1 $2" in
     echo "$user" >>"$FAKE/users"
     ;;
   "cognito-idp admin-set-user-password")
-    cat "$(arg --cli-input-json "$@" | sed 's#^file://##')" >>"$FAKE/set.log"
+    req="$(arg --cli-input-json "$@" | sed 's#^file://##')"
+    cat "$req" >>"$FAKE/set.log"
     echo >>"$FAKE/set.log"
+    user="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["Username"])' "$req")"
+    if [ "$(cat "$FAKE/status/$user" 2>/dev/null)" = "UNCONFIRMED" ] && [ ! -e "$FAKE/stays-unconfirmed" ]; then
+      echo FORCE_CHANGE_PASSWORD >"$FAKE/status/$user"
+    fi
     ;;
   "cognito-idp admin-add-user-to-group")
     if [ "$(arg --group-name "$@")" = "platform-seeded" ]; then
@@ -55,7 +64,12 @@ case "$1 $2" in
       echo "$(arg --username "$@") $(arg --group-name "$@")" >>"$FAKE/groups"
     fi
     ;;
+  "cognito-idp admin-update-user-attributes")
+    if [ -e "$FAKE/denied/update-user" ]; then echo "An error occurred (AccessDeniedException)" >&2; exit 254; fi
+    if [ -e "$FAKE/broken/update-user" ]; then echo "An error occurred (InternalErrorException)" >&2; exit 254; fi
+    ;;
   "cognito-idp admin-get-user")
+    if [ -e "$FAKE/denied/get-user" ]; then echo "An error occurred (AccessDeniedException)" >&2; exit 254; fi
     user="$(arg --username "$@")"
     [ -e "$FAKE/status/$user" ] || { echo "An error occurred (UserNotFoundException)" >&2; exit 254; }
     cat "$FAKE/status/$user"
@@ -91,6 +105,13 @@ func runScript(t *testing.T, script string, files map[string]string, args ...str
 			t.Fatal(err)
 		}
 	}
+	return execScript(t, dir, script, args...)
+}
+
+// execScript runs script once in a directory runScript prepared, so a second call is a rerun.
+func execScript(t *testing.T, dir, script string, args ...string) *scriptRun {
+	t.Helper()
+	bin := filepath.Join(dir, "bin")
 	ghOut := filepath.Join(dir, "gh_output")
 	cmd := exec.Command("bash", append([]string{filepath.Join(byoaDir(t), "templates", "scripts", script)}, args...)...)
 	cmd.Env = append(os.Environ(),
@@ -567,14 +588,123 @@ func TestSeedPlatformAccountsOwnerReadDeniedFails(t *testing.T) {
 	}
 }
 
-// Open mode seeds no owner: anyone may register.
-func TestSeedPlatformAccountsOpenModeSeedsNoOwner(t *testing.T) {
-	r := runScript(t, "seed-platform-accounts.sh", withOwner(nil), testPool, testSegment, "admin", "", "open")
+// An open app with no group to manage it has nobody to seed: anyone may register.
+func TestSeedPlatformAccountsOpenModeWithoutGroupsSeedsNoOwner(t *testing.T) {
+	r := runScript(t, "seed-platform-accounts.sh", withOwner(nil), testPool, testSegment, "", "", "open")
 	if r.err != nil || !strings.HasSuffix(r.out, "owner_status=skipped_open") {
 		t.Fatalf("= %v %q", r.err, r.out)
 	}
 	if strings.Contains(r.read(t, "users"), "ada@example.com") {
-		t.Error("an owner was created in open mode")
+		t.Error("an owner was created in an open app with no groups")
+	}
+}
+
+// An open app with an admin group seeds its owner as an invite-only one does: the first sign-up never
+// becomes an admin, so nothing else would manage it.
+func TestSeedPlatformAccountsOpenModeWithAnAdminGroupSeedsTheOwner(t *testing.T) {
+	r := runScript(t, "seed-platform-accounts.sh", withOwner(nil), testPool, testSegment, "admin", "", "open")
+	if r.err != nil || !strings.HasSuffix(r.out, "owner_status=seeded") {
+		t.Fatalf("= %v %q\n%s", r.err, r.out, r.output)
+	}
+	if create := r.read(t, "create.log"); !strings.Contains(create, "Temp-Pw-0123456789") || !strings.Contains(create, `"email_verified"`) {
+		t.Errorf("the create request lacks the temporary password or a verified address: %s", create)
+	}
+	if !strings.Contains(r.read(t, "groups"), "ada@example.com admin\n") {
+		t.Errorf("the owner is not in the admin group: %q", r.read(t, "groups"))
+	}
+	if strings.Contains(r.read(t, "calls.log"), "Temp-Pw-0123456789") || strings.Contains(r.output, "Temp-Pw-0123456789") {
+		t.Error("the temporary password reached a command line or the log")
+	}
+}
+
+// In open mode anyone may have registered the owner's address first. What the account's status
+// proves decides what the seed may do to it.
+func TestSeedPlatformAccountsOpenModeWithAnExistingOwnerAccount(t *testing.T) {
+	cases := []struct {
+		name        string
+		files       map[string]string
+		ownerStatus string
+		groups      bool
+		replaced    bool
+		fails       bool
+		stuck       bool
+	}{
+		{name: "confirmed", files: map[string]string{"status/ada@example.com": "CONFIRMED"}, ownerStatus: "exists", groups: true},
+		{name: "seeded before", files: map[string]string{"status/ada@example.com": "FORCE_CHANGE_PASSWORD"}, ownerStatus: "exists", groups: true},
+		{name: "reset required", files: map[string]string{"status/ada@example.com": "RESET_REQUIRED"}, ownerStatus: "exists", groups: true},
+		{name: "unconfirmed", files: map[string]string{"status/ada@example.com": "UNCONFIRMED"}, ownerStatus: "seeded", groups: true, replaced: true},
+		{name: "unconfirmed, verify refused", files: map[string]string{"status/ada@example.com": "UNCONFIRMED", "denied/update-user": ""}, ownerStatus: "seeded", groups: true, replaced: true},
+		{name: "unconfirmed, still unconfirmed", files: map[string]string{"status/ada@example.com": "UNCONFIRMED", "stays-unconfirmed": ""}, ownerStatus: "absent", replaced: true, stuck: true},
+		{name: "another state", files: map[string]string{"status/ada@example.com": "EXTERNAL_PROVIDER"}, ownerStatus: "absent"},
+		{name: "status read refused", files: map[string]string{"denied/get-user": ""}, ownerStatus: "absent"},
+		{name: "status unreadable", files: nil, ownerStatus: "absent", fails: true},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			files := withOwner(c.files)
+			files["users"] = "ada@example.com\n"
+			r := runScript(t, "seed-platform-accounts.sh", files, testPool, testSegment, "admin", "", "open")
+			if (r.err != nil) != c.fails || !strings.HasSuffix(r.out, "owner_status="+c.ownerStatus) {
+				t.Fatalf("= %v %q\n%s", r.err, r.out, r.output)
+			}
+			if got := strings.Contains(r.read(t, "groups"), "ada@example.com admin\n"); got != c.groups {
+				t.Errorf("added to the admin group = %v, want %v", got, c.groups)
+			}
+			calls := r.read(t, "calls.log")
+			if strings.Contains(calls, "Temp-Pw-0123456789") || strings.Contains(r.output, "Temp-Pw-0123456789") {
+				t.Error("the temporary password reached a command line or the log")
+			}
+			set := r.read(t, "set.log")
+			if got := strings.Contains(set, "ada@example.com"); got != c.replaced {
+				t.Errorf("password set = %v, want %v", got, c.replaced)
+			}
+			if !c.replaced {
+				return
+			}
+			if c.stuck {
+				if strings.Contains(calls, "admin-update-user-attributes") || !strings.Contains(r.output, "::warning title=owner-not-added::") {
+					t.Errorf("an account that did not move was verified or not warned about:\n%s", r.output)
+				}
+				return
+			}
+			if !strings.Contains(set, `"Password": "Temp-Pw-0123456789", "Permanent": false`) {
+				t.Errorf("the password was not replaced with the temporary one: %s", set)
+			}
+			// The stranger's password must be gone before the account is given any power.
+			verify := strings.Index(calls, "admin-update-user-attributes --user-pool-id "+testPool+" --username ada@example.com --user-attributes Name=email_verified,Value=true")
+			group := strings.Index(calls, "--username ada@example.com --group-name admin")
+			last := strings.LastIndex(calls[:group], "admin-set-user-password")
+			if verify < 0 || last < strings.Index(calls, "--username ada@example.com --query UserStatus") || verify < last {
+				t.Errorf("want status, password, verified, group in that order:\n%s", calls)
+			}
+		})
+	}
+}
+
+// A run that stops after replacing an unconfirmed owner's password, before the address is marked
+// verified, is finished by the next one.
+func TestSeedPlatformAccountsOpenModeRerunVerifiesTheOwner(t *testing.T) {
+	files := withOwner(map[string]string{"status/ada@example.com": "UNCONFIRMED", "broken/update-user": ""})
+	files["users"] = "ada@example.com\n"
+	args := []string{testPool, testSegment, "admin", "", "open"}
+	r := runScript(t, "seed-platform-accounts.sh", files, args...)
+	if r.err == nil || strings.Contains(r.read(t, "groups"), "ada@example.com") {
+		t.Fatalf("the first run = %v, groups %q\n%s", r.err, r.read(t, "groups"), r.output)
+	}
+	for _, name := range []string{"broken/update-user", "gh_output", "calls.log"} {
+		if err := os.Remove(filepath.Join(r.dir, name)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	r = execScript(t, r.dir, "seed-platform-accounts.sh", args...)
+	if r.err != nil || !strings.HasSuffix(r.out, "owner_status=exists") {
+		t.Fatalf("the rerun = %v %q\n%s", r.err, r.out, r.output)
+	}
+	calls := r.read(t, "calls.log")
+	verify := strings.Index(calls, "--username ada@example.com --user-attributes Name=email_verified,Value=true")
+	group := strings.Index(calls, "--username ada@example.com --group-name admin")
+	if verify < 0 || group < verify {
+		t.Errorf("want verified before the group:\n%s", calls)
 	}
 }
 
