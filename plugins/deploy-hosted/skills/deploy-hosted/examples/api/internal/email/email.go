@@ -55,7 +55,8 @@ type Disposition string
 const (
 	// Sent: the recipient is a member and the mail was accepted.
 	Sent Disposition = "sent"
-	// Invited: the recipient is not a member, so the platform's fixed invitation went instead.
+	// Invited: the recipient is not a member, so the platform's fixed invitation went instead. It
+	// carries the app's home address only, never this template, its values or its link.
 	Invited Disposition = "invited"
 	// Suppressed: nothing was sent, and that is correct. A recipient who switched an optional
 	// mail off, who never agreed to a consent mail, a template the owner has not confirmed, and a

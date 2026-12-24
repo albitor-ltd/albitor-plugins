@@ -8,6 +8,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ### Changed
 
+- `deploy-hosted` `0.11.2` (Refs albitor-ltd/albitor#5961; tag follows the merge). The `app-email`
+  skill no longer says mail reaches an `invited` person once they join: the fixed invitation carries
+  only the app's home address. An invitation that grants anything is stored against the address and
+  applied or offered when that verified address signs in, with tests for it. An existing app keeps
+  its own code unless a change build ports this into it.
 - `deploy-byoa-aws` `0.17.0` (Refs #137; tag follows the merge). Seeds its Terraform modules in
   the app instead of fetching them: they are under `infrastructure/aws/modules/`, called by local
   path, and the app owns them like the rest of the stack. Module and resource addresses are
