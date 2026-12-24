@@ -123,24 +123,32 @@ return.
 
 ## Invitations
 
-A person with no account gets only the fixed invitation: "join here", with the app's home address.
-They never see the app's link, so an invitation that grants anything (a role, a group, a share)
-**must not depend on the emailed link**.
+A person with no account gets at most the fixed invitation: "join here", with the app's home
+address. It goes only for a confirmed template whose recipients include invited non-members;
+otherwise the answer is `suppressed` and they get nothing. They never see the app's link, so an
+invitation that grants anything (a role, a group, a share) **must not depend on the emailed link**.
 
 - **Store it before sending**, keyed by the invited address, trimmed and lower-cased. Check the
   inviter's authority here, at invite time.
 - **Bring it to the person.** When someone signed in has a pending invitation for their verified
   address, apply it, or show it with an accept button on the first screen after sign-in, whichever
-  the brief implies. Apply it when it only gives a role or membership. Look on each sign-in, not
-  only from the accept page.
+  the brief implies. Apply it when it only gives a role or membership. Look whenever the app loads
+  the signed-in person, so people already signed in are covered.
 - **Take the address from the sign-in, never from the request**: `identity.FromContext(r.Context())`
   (the `auth-hosted` identity package) gives `id.Email` and `id.EmailVerified`. Require
   `EmailVerified`, and trim and lower-case `id.Email` before matching; it is as the token has it.
 - **Apply once**, safely if two requests race. A withdrawn, expired or already used invitation
   grants nothing.
-- The emailed link is only a shortcut for people who already have an account.
-- On `invited`, tell the inviter in the app's words: "We've sent them an invitation to join. They
-  get the role when they sign in with that address."
+- The emailed link is only a shortcut for people who already have an account. Accepting through it
+  needs the same verified-address match: holding the link grants nothing.
+- **Tell the inviter what happened**, in the app's words:
+  - `invited`: "We've sent them an invitation to join. They get the role when they sign in with
+    that address."
+  - `suppressed` or a refusal: the invitation is saved, but no email was sent. Do not offer an
+    immediate resend: a second invitation to the same address within the window is refused.
+  - With `services.auth.sign_up: invite_only`, or an address outside `signup_domains`, the fixed
+    mail cannot lead to an account. Keep the invitation and say that the app's owner must add that
+    address (or allow its domain) before the person can sign in, instead of the `invited` words.
 
 ## Optional and consent mail: the Notifications page
 
@@ -187,4 +195,5 @@ sent once when the handler runs twice (`ForEvent`). The Notifications API depend
 
 For an invitation that grants something, invite an address with no account, then make that person's
 first signed-in request with no invitation link or id (`identity.With` sets who they are) and assert
-they have the grant. Assert that a different address, and a withdrawn invitation, get nothing.
+they have the grant. Assert that a different address (even with the link), and a withdrawn
+invitation, get nothing.
