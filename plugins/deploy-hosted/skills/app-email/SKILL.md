@@ -119,7 +119,8 @@ res, err := mail.Send(ctx, "order-receipt", order.Email, email.Vars{
 
 A mail is a side effect, not the request. Send it after the work it reports has succeeded, and a
 failure to send must not undo it or turn a successful request into an error. Log the outcome and
-return it with the response, so that no screen claims a mail this request did not send:
+return it where the caller may see it (below), so that no screen claims a mail this request did not
+send:
 
 | Outcome | When | The screen may say |
 | --- | --- | --- |
@@ -204,9 +205,11 @@ address.
 
 The app's tests do not call the gateway. `email.Sender` takes a `Caller` (the gateway client's
 `Call`), so fake it as the example's tests do, and cover the paths the app owns: a send that is
-`suppressed` still lets the request succeed and the response says `not_sent`, a refusal is logged
-and not retried, and a mail is sent once when the handler runs twice (`ForEvent`). The
-Notifications API depends on a small `PreferenceStore` interface for the same reason.
+`suppressed` still lets the request succeed, and where the caller may see the outcome the response
+says `not_sent` (a public form answers exactly as it does for a sent one; a job records `not_sent`),
+a refusal is logged and not retried, and a mail is sent once when the handler runs twice
+(`ForEvent`). The Notifications API depends on a small `PreferenceStore` interface for the same
+reason.
 
 For an invitation that grants something, invite an address with no account, then make that person's
 first signed-in request with no invitation link or id (`identity.With` sets who they are) and assert
