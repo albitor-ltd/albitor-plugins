@@ -146,8 +146,9 @@ readable by page script. A script or test client may send `Authorization: Bearer
   is shown only when `getSession()` finds someone (`+layout.ts`'s `showNav`). **The change-password screen's one home is the account area:** `AccountBar` links to it, so do not
   give it a `nav.ts`, and keep that link (`account-link`) whatever the structure: with an empty `nav`
   (a hub or no shell) nothing else reaches it, nor `/delete-account` and People behind it. If the app
-  moves these controls into the shell's `account` area, the link moves with them. The People screen has none (the nav is
-  static); the change-password screen links to it for user-admin-group members, which
+  moves these controls into the shell's `account` area, the link moves with them. In a hub or no-shell
+  app (an empty `nav`), give the screen the same way back as every other page. The People screen has no
+  `nav.ts` either (the nav is static); the change-password screen links to it for user-admin-group members, which
   `GET /api/auth/config` names as `user_admin_groups`. People keeps its `people-*` test ids, shows the
   one-time password with a copy button, and nudges the administrator to add a second one while
   there is only one user administrator.

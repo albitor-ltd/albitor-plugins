@@ -14,7 +14,7 @@
      the header, `main` and the toaster only. -->
 <script lang="ts">
 	import './tokens.css';
-	import type { Component, Snippet } from 'svelte';
+	import { setContext, type Component, type Snippet } from 'svelte';
 	import Menu from '@lucide/svelte/icons/menu';
 	import type { NavGroup } from '../shell/types';
 	import Icon from './Icon.svelte';
@@ -48,6 +48,9 @@
 		icons?: Record<string, Component<{ size?: number | string; class?: string }>>;
 		children: Snippet;
 	} = $props();
+
+	// For the account controls, which mark the link to the page being shown.
+	setContext('kit:path', () => path);
 
 	// The mark is decorative (the name is beside it) and hidden when its file is missing, so an app
 	// with no platform-written brand files shows the name alone.

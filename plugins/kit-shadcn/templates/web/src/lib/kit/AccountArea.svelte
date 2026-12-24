@@ -8,6 +8,9 @@
        {/snippet}
        <AppShell {nav} {path} {account}>...</AppShell>
 
+     `accountHref` is the page the app's auth really ships: /account, or /change-password with
+     accountLabel="Change password". Leave it out if there is none.
+
      Each control draws only when its prop is given, so an app with no theme switch or no autosave
      shows neither. `saveStatus` is a polite live region ('saving', 'saved', 'error', or 'idle' for
      nothing); its text is always drawn, so a screen reader and a sighted user both get the words.
@@ -19,7 +22,7 @@
 </script>
 
 <script lang="ts">
-	import type { Component } from 'svelte';
+	import { getContext, type Component } from 'svelte';
 	import Check from '@lucide/svelte/icons/check';
 	import LoaderCircle from '@lucide/svelte/icons/loader-circle';
 	import LogOut from '@lucide/svelte/icons/log-out';
@@ -52,6 +55,9 @@
 		/** Draws Sign out. */
 		onsignout?: () => void;
 	} = $props();
+
+	// AppShell shares the current path; outside it no link is marked current.
+	const path = getContext<(() => string) | undefined>('kit:path');
 
 	const words: Record<Exclude<SaveStatus, 'idle'>, string> = {
 		saving: 'Saving',
@@ -86,7 +92,12 @@
 		</button>
 	{/if}
 	{#if accountHref}
-		<a class="control" href={accountHref} data-testid="account-link">
+		<a
+			class="control"
+			href={accountHref}
+			aria-current={path?.() === accountHref ? 'page' : undefined}
+			data-testid="account-link"
+		>
 			<Icon icon={UserRound} size={18} />
 			<span class="label">{accountLabel}</span>
 		</a>

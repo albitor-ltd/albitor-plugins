@@ -110,7 +110,10 @@ them.
 
 With an empty `nav`, pages registered through `nav.ts` cannot be reached by clicking. Link each one
 (settings, a People screen) from the hub or a page linked from it, and keep the account page linked
-from the account area below (the auth plugin's `AccountBar`, or `AccountArea`'s `accountHref`).
+from the account area below (the auth plugin's `AccountBar`, or `AccountArea`'s `accountHref`). Use
+one or the other, never both, so Sign out and the account link are drawn once: when `AccountArea`
+carries them, remove `AccountBar` from the root layout (its `onsignout` does what `AccountBar`'s Sign
+out did); an app that keeps `AccountBar` gives `AccountArea` neither `accountHref` nor `onsignout`.
 
 `aria-current="page"` is on the current link and never on More (the button says "(current page is in
 More)" in words), targets are 44px and the bar pads for the home indicator. `references/patterns.md`
@@ -139,8 +142,8 @@ standing in for them or a floating corner. `AccountArea` is the designed content
 ```
 
 Each control draws only when its prop is given, so an app with no theme switch or no autosave shows
-neither. Give `accountHref` whenever the app has an account page (`accountLabel` renames the link from
-"Account"); leave it out otherwise. `saveStatus` (`idle`, `saving`, `saved`, `error`) is a polite
+neither. `accountHref` is the page the app's auth really ships: `/account` as above, or
+`/change-password` with `accountLabel="Change password"`; leave it out if there is none. `saveStatus` (`idle`, `saving`, `saved`, `error`) is a polite
 live region and always says its state in words. The controls are 44px targets; below 48rem the labels and the name collapse to
 icons (the accessible names stay) so the header stays one row beside the Menu button. A tab-bar
 phone has no Menu button and the account area sits beside the title instead (as the `phoneNav`

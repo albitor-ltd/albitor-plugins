@@ -27,7 +27,8 @@ rewrite of the React-oriented `shadcn` plugin as a Svelte-first kit. It composes
   axe, plus the behaviour that makes it accessible).
 - `AccountArea` (albitor-ltd/albitor#5290): the designed content for `AppShell`'s `account` snippet,
   the one place for Sign out, a theme switch and a save status (a live region that says its state
-  in words), on desktop and phone. Each control draws only when its prop is given; targets are
+  in words), on desktop and phone. `accountHref` adds a link to the app's account page
+  (`accountLabel` renames it). Each control draws only when its prop is given; targets are
   44px and labels collapse to icons below 48rem. `accountarea.test.ts` runs axe over it.
 - `NavShell`, which `AppShell` renders: one destinations list (the merged `nav`) becomes a row in
   the header or, with `layout="side"`, a column from 48rem; with no destinations (`nav={[]}`) the

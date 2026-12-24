@@ -41,6 +41,13 @@ describe('AccountArea', () => {
 		const link = mount({ accountHref: '/account' }).querySelector('[data-kit="account-area"] a');
 		expect(link?.getAttribute('href')).toBe('/account');
 		expect(link?.textContent?.trim()).toBe('Account');
+		expect(link?.hasAttribute('aria-current')).toBe(false);
+	});
+
+	it('marks the account link current on its own page', () => {
+		// The fixture's shell is at "/".
+		const link = mount({ accountHref: '/' }).querySelector('[data-kit="account-area"] a');
+		expect(link?.getAttribute('aria-current')).toBe('page');
 	});
 
 	it('reports the dark theme as pressed', () => {
