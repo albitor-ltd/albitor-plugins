@@ -7,10 +7,12 @@
 
 	let {
 		saveStatus = 'saved',
-		theme = 'light'
+		theme = 'light',
+		accountHref
 	}: {
 		saveStatus?: SaveStatus;
 		theme?: 'light' | 'dark';
+		accountHref?: string;
 	} = $props();
 </script>
 
@@ -20,6 +22,7 @@
 		{theme}
 		onthemechange={() => {}}
 		{saveStatus}
+		{accountHref}
 		onsignout={() => {}}
 	/>
 {/snippet}

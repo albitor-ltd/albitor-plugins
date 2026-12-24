@@ -35,6 +35,14 @@ describe('AccountArea', () => {
 		expect(buttons[0].getAttribute('aria-pressed')).toBe('false');
 	});
 
+	it('links to the account page only when given one', () => {
+		expect(mount().querySelector('[data-kit="account-area"] a')).toBeNull();
+		dom.window.close();
+		const link = mount({ accountHref: '/account' }).querySelector('[data-kit="account-area"] a');
+		expect(link?.getAttribute('href')).toBe('/account');
+		expect(link?.textContent?.trim()).toBe('Account');
+	});
+
 	it('reports the dark theme as pressed', () => {
 		const theme = mount({ theme: 'dark' }).querySelector('[aria-pressed]');
 		expect(theme?.getAttribute('aria-pressed')).toBe('true');

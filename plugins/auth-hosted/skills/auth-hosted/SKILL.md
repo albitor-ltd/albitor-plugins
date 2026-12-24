@@ -50,7 +50,7 @@ foundation node writes the sign-in shell from them.
 | `examples/api/openapi.yaml` | The contract with `GET /api/me` added to the base. Merge that path into the app's `api/openapi.yaml` |
 | `examples/web/src/lib/auth/client.ts`, `client.test.ts` | `loginUrl`, `signOut`, `signOutAndLeave` (fetch, then `location`), `deleteAccount`. They return `{ ok: false, code, message }` rather than throw |
 | `examples/web/src/routes/(auth)/**` | The sign-in, account, account deletion and refusal screens, on the `component-kit@2` exports |
-| `examples/web/src/routes/+layout.ts`, `examples/web/src/lib/shell/AccountBar.svelte` | `+layout.ts` shows the nav only to a signed-in person and fails closed (`canShowNav`); `AccountBar` is the Sign out POST form button. Sign out is never a link. Register a data-layer wipe with `onBeforeSignOut` (`lib/shell/signout.ts`) |
+| `examples/web/src/routes/+layout.ts`, `examples/web/src/lib/shell/AccountBar.svelte` | `+layout.ts` shows the nav only to a signed-in person and fails closed (`canShowNav`); `AccountBar` is a link to the account page (when the app has one) and the Sign out POST form button. Sign out is never a link. Register a data-layer wipe with `onBeforeSignOut` (`lib/shell/signout.ts`) |
 | `examples/web/tests/journeys/sign-in.spec.ts` | The sign-in journey |
 
 To adopt the hosted routes, copy `identity_flows.go` and its test, then add one line at the top of
@@ -79,7 +79,10 @@ client may send `Authorization: Bearer <token>` instead.
   request, baseURL })`. A spec that needs to be a role calls these and nothing else: never a
   hand-made user, never a password in a spec. Each role's account holds that group and no other. Locally it is the `api-go` local issuer; deployed it is the seeded `<role>@albitor-role.invalid` signed in on the Cognito hosted page.
 - **The screens** in `web/src/routes/(auth)/` (copied from the examples) are yours: restyle and reword them. Keep
-  the `data-testid` values and the headings the journey spec reads. There is **no password field**: do
+  the `data-testid` values and the headings the journey spec reads. **The account page's one home is the account area:** `AccountBar` links to it, so do not give it a
+  `nav.ts`, and keep that link (`account-link`) whatever the structure: with an empty `nav` (a hub or
+  no shell) nothing else reaches the page. If the app moves these controls into the shell's `account`
+  area, the link moves with them. In a hub, give the page the same way back as every other page. There is **no password field**: do
   not add a sign-in form, a sign-up screen or a reset screen, because Cognito's pages do those.
   Sign-up mode (`open` by default, `invite_only` optional) is the plan's access pick, not this plugin's: do not add the `auth-cognito`
   invite-only People screen, change-password route or `AUTH_SIGN_UP` handling here.

@@ -44,6 +44,10 @@ export const nav: NavMeta = { label: 'Reports', order: 20, group: 'data' };
 - Delete `nav.ts` to take a page out of the nav. The shell collects every
   `src/routes/**/nav.ts` at build time through `import.meta.glob`; a malformed one fails the dev
   server with the file named, and is skipped with a warning in a production build.
+- **With an empty `nav` (a hub of tiles or no shell), pages registered through `nav.ts` cannot be
+  reached by clicking.** Link each one (settings, a People screen) from the hub or a page that is
+  linked from it. The account page stays linked from the account area (an auth plugin's
+  `AccountBar`).
 
 ## Add to a registry (panes, tabs, widgets, settings sections)
 

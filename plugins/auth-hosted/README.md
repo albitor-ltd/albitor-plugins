@@ -45,8 +45,8 @@ repository path, which the skill tells a coder to copy and alter.
 | `api/openapi.yaml` | example | api-go's contract plus the `GET /api/me` entry (200 identity, 401 signed out) |
 | `web/src/lib/auth/client.ts` | example | `loginUrl`, `signOut`, `signOutAndLeave`, `deleteAccount` |
 | `web/src/routes/(auth)/` | example | Sign-in (redirect), account, delete-account confirmation and refusal screens, written against the `component-kit@2` exports (`Button`) |
-| `web/tests/journeys/sign-in.spec.ts` | example | The sign-in journey: the hand-over, a failed sign-in that does not loop, the refusal page, account and the Sign out button |
-| `web/src/routes/+layout.ts`, `web/src/lib/shell/AccountBar.svelte` | example | Hides the nav from a signed-out visitor (it fails closed when the session read errors); the Sign out POST form button (replaces the web-svelte shell's empty AccountBar) |
+| `web/tests/journeys/sign-in.spec.ts` | example | The sign-in journey: the hand-over, a failed sign-in that does not loop, the refusal page, the account page (reached by its link) and the Sign out button |
+| `web/src/routes/+layout.ts`, `web/src/lib/shell/AccountBar.svelte` | example | Hides the nav from a signed-out visitor (it fails closed when the session read errors); the account link and the Sign out POST form button (replaces the web-svelte shell's empty AccountBar) |
 
 It requires `api-runtime@1`, `web-framework@1`, `component-kit@2` and `deploy-target@1` (the deploy
 target realises the pool from `services.auth`). It contributes `services.auth` (`provider: cognito`,

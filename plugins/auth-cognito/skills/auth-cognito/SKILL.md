@@ -97,7 +97,7 @@ foundation node writes the sign-in shell from them.
 | `examples/api/openapi.yaml` | The contract with `GET /api/me` and `/api/auth/*` added to the base, the People routes marked `x-admin-only: true`. Merge those paths into the app's `api/openapi.yaml` |
 | `examples/web/src/lib/auth/client.ts`, `client.test.ts` | `signIn`, `signUp`, `confirm`, `resend`, `forgot`, `reset`, `signOut`, `getSignUpMode`, `changePassword`, `deleteAccount` and the People calls. They return `{ ok: false, code, message }` rather than throw |
 | `examples/web/src/lib/auth/guard.ts`, `guard.test.ts` | A guard that also sends a visitor from `/sign-up`, `/confirm` and `/reset` to `/sign-in` in an invite-only app. Replaces the seeded guard when you adopt the self-service screens |
-| `examples/web/src/routes/+layout.ts`, `examples/web/src/lib/shell/AccountBar.svelte` | The root layout load that returns `showNav: false` to a signed-out visitor, except on a declared public page (browse posture), plus `signedIn`; and the shell's `AccountBar`, which holds the Sign out POST form button signed in and Sign in / Sign up links signed out. Copy both over the shell's own |
+| `examples/web/src/routes/+layout.ts`, `examples/web/src/lib/shell/AccountBar.svelte` | The root layout load that returns `showNav: false` to a signed-out visitor, except on a declared public page (browse posture), plus `signedIn`; and the shell's `AccountBar`, which holds a link to the change-password screen and the Sign out POST form button signed in, and Sign in / Sign up links signed out. Copy both over the shell's own |
 | `examples/web/src/routes/(auth)/**` | Sign-in, sign-up, confirm, reset, change-password, delete-account and People screens, written against the `component-kit@2` exports (`SignInPage`, `Field`, `Button`), so they work on every kit that provides it |
 | `examples/web/tests/journeys/sign-in.spec.ts` | The sign-in journey: redirect, screens, local identity |
 
@@ -143,7 +143,10 @@ readable by page script. A script or test client may send `Authorization: Bearer
   on the sign-up, confirm, reset and new-password forms. The sign-in form is the kit's `SignInPage`
   (component-kit@2), found by role and label; keep it rather than rebuilding it. **Sign out is a POST form button, never a link** (`AccountBar.svelte`; it awaits the hooks the app registers with `onBeforeSignOut` from `lib/shell/signout.ts`, which is where the data layer's local wipe goes: see its skill; auth never imports a data layer): a link can be prefetched
   and would sign people out. Never add a GET route or nav entry that signs out. The app's navigation
-  is shown only when `getSession()` finds someone (`+layout.ts`'s `showNav`). `change-password/` has its own `nav.ts`. The People screen has none (the nav is
+  is shown only when `getSession()` finds someone (`+layout.ts`'s `showNav`). **The change-password screen's one home is the account area:** `AccountBar` links to it, so do not
+  give it a `nav.ts`, and keep that link (`account-link`) whatever the structure: with an empty `nav`
+  (a hub or no shell) nothing else reaches it, nor `/delete-account` and People behind it. If the app
+  moves these controls into the shell's `account` area, the link moves with them. The People screen has none (the nav is
   static); the change-password screen links to it for user-admin-group members, which
   `GET /api/auth/config` names as `user_admin_groups`. People keeps its `people-*` test ids, shows the
   one-time password with a copy button, and nudges the administrator to add a second one while
