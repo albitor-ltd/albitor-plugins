@@ -44,7 +44,7 @@ variable "user_pool_arn" {
 }
 
 variable "invite_only" {
-  description = "Whether services.auth.sign_up is invite_only: then an invitation carries a temporary password and the pool sends no email, and owner recovery is available."
+  description = "Whether services.auth.sign_up is invite_only: then an invitation carries a temporary password and the pool sends no email. Owner recovery works in both modes."
   type        = bool
 }
 

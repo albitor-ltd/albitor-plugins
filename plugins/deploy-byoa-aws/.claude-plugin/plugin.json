@@ -2,7 +2,7 @@
   "schema": 2,
   "name": "deploy-byoa-aws",
   "displayName": "AWS deploy target (bring your own account)",
-  "version": "0.17.0",
+  "version": "0.18.0",
   "kind": "socket",
   "renders": ["site", "http", "services.tables", "services.auth", "config"],
   "description": "The deploy-target plugin for a customer's own AWS account: Terraform rendered from albitor.yaml (CloudFront and S3 for the site, API Gateway and a Lambda for the API, DynamoDB tables, alarms, optional DNS) as Terraform modules seeded in the app, the CI and deploy workflows, the stale state-lock guard, the preview's demo and verifier accounts, a small in-stack function that applies the platform's invitations and owner recovery to the user pool, and a managed destroy workflow with a destroy receipt.",

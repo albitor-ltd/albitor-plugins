@@ -17,7 +17,7 @@ contributes, and the platform composer renders it into a new app.
 | `.github/workflows/deploy.yml` | starting point (manifest mode `managed` until the platform admits example) | Build, test, apply, seed the platform accounts and ship under an OIDC-assumed role |
 | `.github/workflows/destroy.yml` | starting point (manifest mode `managed` until the platform admits example) | Destroys one environment ("Delete app"): unblocks, `terraform destroy`, then a `destroy receipt`; manual dispatch only |
 | `scripts/tf-unlock-stale.sh` | starting point | Clears a stale same-account state lock before init |
-| `scripts/seed-platform-accounts.sh` | starting point | Seeds the demo, verifier and verifier-b accounts, and the owner when invite-only, into the pool, from the deploy job |
+| `scripts/seed-platform-accounts.sh` | starting point | Seeds the demo, verifier and verifier-b accounts, and the owner when invite-only or when the app has an admin group, into the pool, from the deploy job |
 | `infrastructure/aws/modules/user-requests` | starting point | A small function in the stack that applies the platform's invitations and owner recovery to the user pool (see "People requests") |
 | `docs/inviting-people.md` | example, held for handover | Tells the owner how to add people and recover the owner; written into the repository at handover |
 
@@ -144,15 +144,24 @@ never reaches a place real users depend on. A missing parameter is a warning ann
 not a failure, and the receipt says so (`seed_status=skipped_unprovisioned:<accounts>`); any other
 read failure fails the deploy.
 
-**The owner and verifier-b** (invite-only only for the owner). The platform user who started the
-build is the app's first person. The platform writes `ALBITOR_OWNER_EMAIL` and
+**The owner and verifier-b.** The owner is seeded in an `invite_only` app, and in an `open` app that
+has an admin group (the first sign-up never becomes an admin, so without the seed nobody manages an
+open app with roles); an `open` app without one reports `owner_status=skipped_open`. The platform user
+who started the build is the app's first person. The platform writes `ALBITOR_OWNER_EMAIL` and
 `ALBITOR_OWNER_TEMP_PASSWORD` to the secret store and shows the password once; the seed creates the
 owner with `MessageAction SUPPRESS`, `email_verified=true`, that temporary password (the account
-sits in `FORCE_CHANGE_PASSWORD`) and puts them in the admin group and in the user-admin group. An
-owner who exists never has their password touched, so a redeploy cannot reset one they chose; only
-their two group memberships are re-ensured. Missing parameters are a warning and
-`owner_status=absent`, never a failure. `owner_status` (`seeded|exists|absent|skipped_open`) is a
-separate output and a separate, additive key on the receipt; `seed_status` keeps its values.
+sits in `FORCE_CHANGE_PASSWORD`) and puts them in the admin group and in every user-admin group. An
+owner who exists never has a password they chose touched, so a redeploy cannot reset one; only their
+group memberships are re-ensured. In `open` mode somebody may have registered the owner's address
+first, so the seed reads the account with `admin-get-user`: confirmed accounts (`CONFIRMED`,
+`FORCE_CHANGE_PASSWORD`, `RESET_REQUIRED`) only get the groups; an `UNCONFIRMED` one has its password
+replaced with the owner's temporary one and its address marked verified before any group is added; any
+other state gets a warning and no group. The deploy role needs `cognito-idp:AdminGetUser` for that
+read (without it the deploy warns and leaves the groups alone, `owner_status=absent`) and
+`cognito-idp:AdminUpdateUserAttributes` to mark the address verified (without it only a warning).
+Missing parameters are a warning and `owner_status=absent`, never a failure. `owner_status`
+(`seeded|exists|absent|skipped_open`) is a separate output and a separate, additive key on the
+receipt; `seed_status` keeps its values.
 `verifier-b@albitor-verify.invalid` is a second verifier (`ALBITOR_VERIFIER_B_ACCOUNT_PASSWORD`,
 permanent password) for cross-account and other-role isolation checks; its absence is a warning
 only. It is never an admin: it joins the lowest declared non-manage role (the last of `groups` that
@@ -177,8 +186,9 @@ owns this grant; the tree must not add its own.
 password, shows it once and writes a `recover_owner` request (see "People requests"); the stack's
 `user-requests` function sets it as a temporary password on the owner's account and re-enables it
 (the point of recovery: a locked-out sole admin). The owner runs nothing. The account is the one
-named by `ALBITOR_OWNER_EMAIL` in the secret store, never an address in the request. An `open` app
-refuses it: its owner uses Forgot your password.
+named by `ALBITOR_OWNER_EMAIL` in the secret store, never an address in the request. It works in
+both modes: a seeded owner who has not yet chosen a password cannot use Forgot your password, and
+the temporary one expires after 7 days. With no such account it is refused.
 
 **Roles.** `services.auth.admin_group` names the group the seed adds both accounts to (default the
 first of `groups`; it must be one of them; an app with no groups has no roles and no admin). The

@@ -179,15 +179,26 @@ class HandlerTest(unittest.TestCase):
         )
         self.assertEqual(idp.calls[0][1]["Username"], "owner@example.com")
 
-    def test_recover_owner_refused_in_an_open_app(self):
+    def test_recover_owner_works_in_an_open_app(self):
         os.environ["INVITE_ONLY"] = "false"
         idp = FakeIDP(existing=["owner@example.com"])
         out, _ = self.run_event(
             {NAME: req(kind="recover_owner", temporary_password="Tmp-pass-12345"), PREFIX + "ALBITOR_OWNER_EMAIL": "owner@example.com"},
             idp,
         )
+        self.assertEqual(out["outcome"], "recovered")
+        self.assertEqual([c[0] for c in idp.calls], ["password", "enable"])
+        self.assertFalse(idp.calls[0][1]["Permanent"])
+
+    def test_recover_owner_without_an_account_is_refused(self):
+        os.environ["INVITE_ONLY"] = "false"
+        idp = FakeIDP()
+        out, _ = self.run_event(
+            {NAME: req(kind="recover_owner", temporary_password="Tmp-pass-12345"), PREFIX + "ALBITOR_OWNER_EMAIL": "owner@example.com"},
+            idp,
+        )
         self.assertEqual(out["status"], "refused")
-        self.assertEqual(idp.calls, [])
+        self.assertNotIn("enable", [c[0] for c in idp.calls])
 
     def test_a_stale_request_is_refused_and_removed(self):
         idp = FakeIDP()
